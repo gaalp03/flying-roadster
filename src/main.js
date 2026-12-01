@@ -97,6 +97,7 @@ class Game {
       : (matchMedia('(pointer: coarse)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
     if (touchDevice) { this.input.isTouch = true; this.ui.touchMode(true); }
 
+    this.gfx.onTier = (t) => this.model.setGlassQuality(t !== 'low' && !this.gfx.mobile);
     this.gfx.init(this.scene, this.camera, this.world);
     this.applySettings(true);
     this.setPaint(save.data.paint);

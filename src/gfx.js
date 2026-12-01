@@ -77,6 +77,7 @@ export class Gfx {
       m.count = Math.round(m.userData.full * t.trees); // thin the forests out on weaker devices
     }
     this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.needsUpdate = true; } });
+    if (this.onTier) this.onTier(this.tierName);
     if (this.composer) { this.composer.dispose(); this.composer = null; }
     if (t.bloom) {
       const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: t.msaa });
