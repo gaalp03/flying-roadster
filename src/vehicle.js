@@ -78,6 +78,7 @@ export class Vehicle {
 
   dropFlight() {
     if (this.mode !== 'fly') return;
+    if (this.waterHover) { this.emit('waterHover', { blocked: true }); return; } // never drop into the sea from a hover
     this.syncQuat();
     this.mode = 'air';
     this.foldTarget = 0;
@@ -337,7 +338,14 @@ export class Vehicle {
     this.overWater = water;
     this.alt = p.y - floor;
     this.surf = _g.surf;
-    const gearDown = !water && this.rollDir === 0 && ((this.alt < 4 && this.vel.y < -0.6) || (input.shift && this.alt < 9));
+    // Water: the roadster cannot land on it, it hovers just above the surface ("water hover") and can be driven
+    // to the shore with the throttle, where it touches down on its own, or climb away.
+    const wasHover = this.waterHover;
+    this.waterHover = water && this.alt < 2.2;
+    if (this.waterHover) this.waterT = this.time;
+    if (this.waterHover && !wasHover) this.emit('waterHover', {});
+    const fromWater = !water && this.time - (this.waterT ?? -99) < 1.5 && this.alt < 3 && !input.boost;
+    const gearDown = !water && this.rollDir === 0 && ((this.alt < 4 && this.vel.y < -0.6) || (input.shift && this.alt < 9) || fromWater);
     this.foldTarget = gearDown ? 0 : 1;
     const hover = water ? 0.6 : 0.5 * this.fold;
     if (!water && this.foldTarget === 0 && this.fold < 0.4 && p.y <= floor + 0.03) {
@@ -347,6 +355,7 @@ export class Vehicle {
       this.offGround = 0;
       this.vel.y = 0;
       this.rollTrick = 0; this.rollDir = 0;
+      this.waterHover = false;
       this.emit('land', { impact, airTime: this.flyTime, clean: true, fromFlight: true, x: p.x, y: p.y, z: p.z, box: _g.box });
       return;
     }

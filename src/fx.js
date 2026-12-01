@@ -238,7 +238,7 @@ export class Effects {
       m.visible = liftP > 0.02;
       m.scale.set(1, 0.5 + liftP * 1.5 + Math.sin(t * 41 + m.position.z) * 0.06, 1);
     }
-    this.model.setThrust(Math.max(rearP, liftP * 0.3));
+    this.model.setThrust(Math.max(rearP, liftP * 0.3), rearP);
 
     const sp = car.speed, p = car.pos, sy = Math.sin(car.yaw), cy = Math.cos(car.yaw);
     // boost / thruster embers

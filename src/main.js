@@ -57,6 +57,7 @@ class Game {
     this.ui = new UI(this);
     this.ui.loading(0.08, 'Charging the thrusters…');
     await nextFrame();
+    sdk.onRetry = (n) => this.ui.loading(0.08, n > 1 ? `Connecting to CrazyGames… (retry ${n})` : 'Connecting to CrazyGames…');
     await sdk.init();
     sdk.loadingStart();
     save.load();
@@ -358,6 +359,16 @@ class Game {
         break;
       }
       case 'disengage': audio.play('unfold'); break;
+      case 'waterHover': {
+        // over water there is no landing: explain the hover and the two ways out
+        const now = this.playTime;
+        if (now - (this.waterHint || -99) < 8) break;
+        this.waterHint = now;
+        const k = (a) => keyLabel(save.data.keys[a][0]);
+        if (this.input.isTouch) this.ui.hint('<span><b>Water hover</b> — no landing on water</span><span>Stick <b>up</b> to drive to the shore</span><span><b>UP</b> to climb</span>', 6000);
+        else this.ui.hint(`<span><b>Water hover</b> — no landing on water</span><span><kbd>${k('forward')}</kbd>Drive to the shore</span><span><kbd>${k('boost')}</kbd>Climb</span>`, 6000);
+        break;
+      }
       case 'land':
         audio.play('land', { gain: clamp(0.4 + e.impact / 20, 0.4, 1) });
         if (e.fromFlight) audio.play('unfold', { gain: 0.6 });
@@ -543,6 +554,7 @@ class Game {
       st.fly = st.boostPressed = false;
       this.syncModel(simDt);
       this.rig.update(real, car, drag, { lookBack: st.look, realDt: real });
+      if (car.waterHover && st.shift && car.speed < 4) this.handle({ type: 'waterHover' });
       this.world.guideFocus = car.pos;
       this.guideDim = damp(this.guideDim || 0, car.mode === 'fly' || car.alt > 30 ? 1 : 0, 2, real);
       this.world.guideDim = this.guideDim;

@@ -37,23 +37,26 @@ export const sdk = {
   device: null, // 'desktop' | 'tablet' | 'mobile' from the SDK system info
 
   async init() {
-    try {
-      if (this.platform) {
-        // On CrazyGames: keep waiting and retrying until the SDK is there; never fall back to "disabled".
-        for (let attempt = 0; !(window.CrazyGames && window.CrazyGames.SDK); attempt++) {
-          if (attempt > 0) await injectScript();
-          if (!(window.CrazyGames && window.CrazyGames.SDK)) await wait(Math.min(1000 * (attempt + 1), 5000));
-        }
-        await window.CrazyGames.SDK.init();
-      } else {
-        if (!(window.CrazyGames && window.CrazyGames.SDK)) return this.finish(null);
-        const ok = await Promise.race([window.CrazyGames.SDK.init().then(() => true, () => false), wait(3500).then(() => false)]);
-        if (!ok) return this.finish(null);
+    if (this.platform) {
+      // On CrazyGames never fall back to "disabled": wait for the script, then retry init with backoff until it works.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          if (!(window.CrazyGames && window.CrazyGames.SDK)) await injectScript();
+          if (window.CrazyGames && window.CrazyGames.SDK) {
+            await window.CrazyGames.SDK.init();
+            return this.finish(window.CrazyGames.SDK);
+          }
+        } catch (e) { /* retry below */ }
+        if (this.onRetry) this.onRetry(attempt + 1);
+        await wait(Math.min(1000 * 2 ** Math.min(attempt, 4), 15000));
       }
-      return this.finish(window.CrazyGames.SDK);
+    }
+    // Elsewhere (GitHub Pages, local files): use the SDK only if it is already there and initialises quickly.
+    try {
+      if (!(window.CrazyGames && window.CrazyGames.SDK)) return this.finish(null);
+      const ok = await Promise.race([window.CrazyGames.SDK.init().then(() => true, () => false), wait(3500).then(() => false)]);
+      return this.finish(ok ? window.CrazyGames.SDK : null);
     } catch (e) {
-      // init itself rejected: on the platform try once more after a pause, elsewhere play without it
-      if (this.platform && !this.retried) { this.retried = true; await wait(2000); return this.init(); }
       return this.finish(null);
     }
   },

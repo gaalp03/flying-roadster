@@ -115,8 +115,8 @@ export class CameraRig {
       const k = c.t / c.duration;
       const out = smoothstep(0.72, 1, k);
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), sx = Math.cos(c.yaw) * c.side, sz = -Math.sin(c.yaw) * c.side;
-      const along = lerp(13, 1.5, easeInOut(clamp(k / 0.78, 0, 1)));
-      const wide = lerp(13, 10.5, smoothstep(0, 0.8, k));
+      const along = lerp(8.5, 0.5, easeInOut(clamp(k / 0.78, 0, 1)));
+      const wide = lerp(9.5, 7.2, smoothstep(0, 0.8, k));
       // height follows the car so we look at it level (never up at its belly)
       c.y = damp(c.y, car.pos.y + lerp(1.4, 1.8, k), 6, rdt);
       const px = car.pos.x + fx * along + sx * wide, pz = car.pos.z + fz * along + sz * wide;
@@ -125,7 +125,7 @@ export class CameraRig {
       const track = _t.copy(car.pos); track.y += 0.55;
       _p.set(lerp(px, _p.x, out), lerp(py, _p.y, out), lerp(pz, _p.z, out));
       _l.lerpVectors(track, _l, out);
-      fov = lerp(38 - k * 6, fov, out);
+      fov = lerp(34 - k * 4, fov, out);
       rollT = lerp(0, rollT, out);
       if (k >= 1) this.cine = null;
     }

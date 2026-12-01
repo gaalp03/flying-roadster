@@ -74,24 +74,24 @@ export class UI {
     const v = Math.round(car.speed * (s.units === 'mph' ? 2.23694 : 3.6));
     if (v !== L.v) { L.v = v; $('speed').textContent = v; }
     if (s.units !== L.units) { L.units = s.units; $('unit').textContent = s.units === 'mph' ? 'MPH' : 'KM/H'; }
-    const mode = car.mode === 'fly' ? 'fly' : car.mode === 'air' ? 'air' : 'drive';
+    const mode = car.mode === 'fly' ? (car.waterHover ? 'hover' : 'fly') : car.mode === 'air' ? 'air' : 'drive';
     if (mode !== L.mode) {
       L.mode = mode;
       const m = $('mode');
-      m.textContent = mode === 'fly' ? 'FLIGHT' : mode === 'air' ? 'AIRBORNE' : 'DRIVE';
-      m.className = mode;
+      m.textContent = mode === 'fly' ? 'FLIGHT' : mode === 'hover' ? 'WATER HOVER' : mode === 'air' ? 'AIRBORNE' : 'DRIVE';
+      m.className = mode === 'hover' ? 'fly' : mode;
       $('alt').classList.toggle('on', mode !== 'drive');
-      document.body.classList.toggle('flying', mode === 'fly');
-      $('boost').classList.toggle('hot', mode === 'fly');
-      $('t-boost').textContent = mode === 'fly' ? 'UP' : mode === 'air' ? 'FLY' : 'BOOST';
-      $('t-shift').textContent = mode === 'fly' ? 'DOWN' : 'DRIFT';
-      $('t-fly').textContent = mode === 'fly' ? 'ROLL' : 'FLY';
+      document.body.classList.toggle('flying', (mode === 'fly' || mode === 'hover'));
+      $('boost').classList.toggle('hot', (mode === 'fly' || mode === 'hover'));
+      $('t-boost').textContent = (mode === 'fly' || mode === 'hover') ? 'UP' : mode === 'air' ? 'FLY' : 'BOOST';
+      $('t-shift').textContent = (mode === 'fly' || mode === 'hover') ? 'DOWN' : 'DRIFT';
+      $('t-fly').textContent = (mode === 'fly' || mode === 'hover') ? 'ROLL' : 'FLY';
     }
     if (mode !== 'drive') {
       const a = Math.max(0, Math.round(car.alt));
       if (a !== L.alt) { L.alt = a; $('alt').textContent = `ALT ${a} M`; }
     }
-    const b = mode === 'fly' ? 1 : car.boost;
+    const b = (mode === 'fly' || mode === 'hover') ? 1 : car.boost;
     if (Math.abs(b - (L.boost ?? -1)) > 0.004) { L.boost = b; $('boost-fill').style.transform = `scaleX(${b.toFixed(3)})`; }
     const pts = save.data.points;
     if (pts !== L.pts) {
@@ -302,6 +302,7 @@ export class UI {
         <li><kbd>Space</kbd> mid-air — thrusters on, start flying</li>
         <li>Flying: <kbd>Space</kbd> climb, <kbd>Shift</kbd> descend, <kbd>W</kbd>/<kbd>S</kbd> speed, <kbd>A</kbd>/<kbd>D</kbd> turn</li>
         <li>Hold <kbd>Shift</kbd> near the ground to drop the wheels and land</li>
+        <li>No landing on water: the car hovers — <kbd>W</kbd> to drive it to the shore, where it touches down by itself</li>
         <li><kbd>Q</kbd>/<kbd>E</kbd> barrel roll · <kbd>F</kbd> cut thrusters</li></ul></div>
       <div><h3>Touch</h3><ul>
         <li>Left thumb: stick steers, push up for gas, pull down to brake</li>
