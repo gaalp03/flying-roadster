@@ -10,7 +10,7 @@ const defaults = () => ({
   stats: { bestCombo: 0, topSpeed: 0, longestAir: 0, rings: 0, launches: 0, pads: [], flips: 0, spins: 0, rolls: 0, near: 0, under: 0, chains: [], driftBest: 0, skim: 0, maxAlt: 0 },
   done: [],
   hints: {},
-  settings: { master: 0.8, music: 0.55, sfx: 0.9, quality: 'auto', cinematic: true, units: 'kmh', time: 'sunset', sens: 1, shake: true },
+  settings: { mute: false, master: 0.8, music: 0.55, sfx: 0.9, quality: 'auto', cinematic: true, units: 'kmh', time: 'sunset', sens: 1, shake: true },
   keys: JSON.parse(JSON.stringify(DEFAULT_KEYS)),
 });
 

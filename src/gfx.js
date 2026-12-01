@@ -108,21 +108,41 @@ export class Gfx {
     this.camera.updateProjectionMatrix();
   }
 
+  // Auto quality: time a few synchronous island frames during loading and start on a tier the device can hold,
+  // so the first seconds of driving are smooth instead of waiting for the adaptive loop to catch up.
+  benchmark() {
+    if (this.setting !== 'auto') return;
+    const gl = this.renderer.getContext();
+    for (let pass = 0; pass < 2; pass++) {
+      let worst = 0;
+      for (let i = 0; i < 3; i++) {
+        const t0 = performance.now();
+        this.render();
+        gl.finish();
+        const dt = performance.now() - t0;
+        if (i > 0) worst = Math.max(worst, dt);
+      }
+      if (worst > 30 && this.tierName === 'high') { this.tierName = 'medium'; this.apply(); }
+      else if (worst > 40 && this.tierName === 'medium') { this.tierName = 'low'; this.apply(); }
+      else break;
+    }
+  }
+
   // Feed real frame times; in auto mode the resolution (then the tier) adapts to hold ~60 fps.
   adapt(dtReal) {
     if (this.setting !== 'auto' || dtReal > 0.25) return;
     this.frameAcc += dtReal; this.frameN++;
-    if (this.frameAcc < 1.5) return;
+    if (this.frameAcc < 0.9) return;
     const avg = this.frameAcc / this.frameN;
     this.frameAcc = 0; this.frameN = 0;
-    if (avg > 1 / 48) { this.slowStreak++; this.fastStreak = 0; } else if (avg < 1 / 57) { this.fastStreak++; this.slowStreak = 0; } else { this.slowStreak = this.fastStreak = 0; }
+    if (avg > 1 / 48) { this.slowStreak += avg > 1 / 28 ? 2 : 1; this.fastStreak = 0; } else if (avg < 1 / 57) { this.fastStreak++; this.slowStreak = 0; } else { this.slowStreak = this.fastStreak = 0; }
     if (this.slowStreak >= 2) {
       this.slowStreak = 0;
       if (this.scale > 0.72) { this.scale = Math.max(0.7, this.scale - 0.15); this.resize(true); }
       else if (this.tierName === 'high') { this.tierName = 'medium'; this.scale = 1; this.apply(); }
       else if (this.tierName === 'medium') { this.tierName = 'low'; this.scale = 1; this.apply(); }
       else if (this.scale > 0.55) { this.scale = 0.55; this.resize(true); }
-    } else if (this.fastStreak >= 6 && this.scale < 1) {
+    } else if (this.fastStreak >= 10 && this.scale < 1) {
       this.fastStreak = 0;
       this.scale = Math.min(1, this.scale + 0.15);
       this.resize(true);

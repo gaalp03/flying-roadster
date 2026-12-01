@@ -43,15 +43,12 @@ export class CameraRig {
     return clamp((2 * Math.atan(Math.tan(h / 2) / a) * 180) / Math.PI, base, 96);
   }
 
-  // Launch cinematic: a low tracking shot beside the ramp lip, then a sweep back behind the car.
+  // Launch cinematic: a side-on tracking shot level with the car, so the wheels can be seen folding away,
+  // that slides from slightly ahead of the car to beside it, then blends back into the chase camera.
   startCinematic(car, duration) {
-    const sy = Math.sin(car.yaw), cy = Math.cos(car.yaw);
-    const sun = this.world.sky.v.sunDir;
+    const sun = this.world.sky.v.sunDir, sy = Math.sin(car.yaw), cy = Math.cos(car.yaw);
     const side = sun.x * cy - sun.z * sy > 0 ? 1 : -1; // put the camera on the sunlit side
-    const pos = new THREE.Vector3(car.pos.x + sy * 21 + cy * side * 10.5, car.pos.y + 0.6, car.pos.z + cy * 21 - sy * side * 10.5);
-    this.world.ground(pos.x, pos.y + 50, pos.z, _g);
-    pos.y = Math.max(pos.y, _g.h + 1.4);
-    this.cine = { t: 0, duration, pos, side };
+    this.cine = { t: 0, duration, side, yaw: car.yaw, y: car.pos.y + 0.9 };
   }
 
   update(dt, car, drag, opts = {}) {
@@ -113,26 +110,25 @@ export class CameraRig {
 
     // cinematic blend
     if (this.cine) {
-      const c = this.cine;
-      c.t += opts.realDt ?? dt;
+      const c = this.cine, rdt = opts.realDt ?? dt;
+      c.t += rdt;
       const k = c.t / c.duration;
-      const out = smoothstep(0.7, 1, k);
-      const track = _t.copy(car.pos); track.y += 0.7;
-      const cp = c.pos;
-      // slight dolly so the shot is never static
-      const dol = easeInOut(clamp(k / 0.75, 0, 1));
-      cp.y += (opts.realDt ?? dt) * 0.5;
-      const px = cp.x + Math.sin(car.yaw) * dol * 5, pz = cp.z + Math.cos(car.yaw) * dol * 5;
-      _p.set(lerp(px, _p.x, out), lerp(cp.y, _p.y, out), lerp(pz, _p.z, out));
+      const out = smoothstep(0.72, 1, k);
+      const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), sx = Math.cos(c.yaw) * c.side, sz = -Math.sin(c.yaw) * c.side;
+      const along = lerp(13, 1.5, easeInOut(clamp(k / 0.78, 0, 1)));
+      const wide = lerp(13, 10.5, smoothstep(0, 0.8, k));
+      // height follows the car so we look at it level (never up at its belly)
+      c.y = damp(c.y, car.pos.y + lerp(1.4, 1.8, k), 6, rdt);
+      const px = car.pos.x + fx * along + sx * wide, pz = car.pos.z + fz * along + sz * wide;
+      this.world.ground(px, c.y + 50, pz, _g);
+      const py = Math.max(c.y, _g.h + 1.2);
+      const track = _t.copy(car.pos); track.y += 0.55;
+      _p.set(lerp(px, _p.x, out), lerp(py, _p.y, out), lerp(pz, _p.z, out));
       _l.lerpVectors(track, _l, out);
-      fov = lerp(34 - dol * 4, fov, out);
-      rollT = lerp(-c.side * 0.06, rollT, out);
+      fov = lerp(38 - k * 6, fov, out);
+      rollT = lerp(0, rollT, out);
       if (k >= 1) this.cine = null;
     }
-
-    // lift-off FOV punch, decays on real time so it also plays out of slow motion
-    fov += this.punch * 16;
-    this.punch = Math.max(0, this.punch - (opts.realDt ?? dt) * 1.1);
 
     this.shake = Math.max(0, this.shake - dt * 2.4);
     const sh = this.shake * this.shake * 0.35 + (car.boosting ? 0.012 : 0) + (fly ? sk * 0.008 : 0);

@@ -11,7 +11,8 @@ export class GameAudio {
   constructor() {
     this.ctx = null;
     this.vol = { master: 0.8, music: 0.55, sfx: 0.9 };
-    this.muted = false; // platform mute
+    this.muted = false; // platform mute (CrazyGames muteAudio): always wins
+    this.userMute = false; // in-game mute toggle
     this.paused = false;
     this.buffers = {};
     this.layers = null;
@@ -108,12 +109,14 @@ export class GameAudio {
   }
 
   setVolumes(v) { Object.assign(this.vol, v); this.applyVolumes(); }
-  setMuted(m) { this.muted = m; this.applyVolumes(); }
+  setMuted(m) { this.muted = !!m; this.applyVolumes(); }
+  setUserMute(m) { this.userMute = !!m; this.applyVolumes(); }
+  get silent() { return this.muted || this.userMute; }
 
   applyVolumes() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, 0.03);
+    this.master.gain.setTargetAtTime(this.silent ? 0 : this.vol.master, t, 0.03);
     this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.03);
     this.music.gain.setTargetAtTime(this.vol.music * 0.8, t, 0.05);
   }
@@ -126,7 +129,7 @@ export class GameAudio {
   }
 
   play(name, opts = {}) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || this.ctx.state !== 'running' || this.silent) return;
     const b = this.buffers[name];
     if (!b) return;
     const src = this.ctx.createBufferSource();

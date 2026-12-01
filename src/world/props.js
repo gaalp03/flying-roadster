@@ -41,7 +41,7 @@ export function buildProps({ terrain, roads, colliders, city, pierZ }) {
     const c = Math.cos(d.yaw), s = Math.sin(d.yaw), segs = 14, T = tops[d.launch ? 'launch' : 'kicker'];
     const W = (lx, ly, lz) => [d.x + lx * c + lz * s, d.baseY + ly, d.z - lx * s + lz * c];
     const prof = (t) => d.h * Math.pow(t, d.curve);
-    const base = T.pos.length / 3, w = d.halfW, L = d.len, side = d.launch ? 0x1d1e24 : 0x30343c;
+    const base = T.pos.length / 3, w = d.halfW, L = d.len, side = d.launch ? 0x3d414a : 0x30343c;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs, lz = -L / 2 + t * L, y = prof(t);
       T.pos.push(...W(-w, y, lz), ...W(w, y, lz));

@@ -91,28 +91,45 @@ class Game {
     this.input.bindButton(document.getElementById('t-boost'), 'boost');
     this.input.bindButton(document.getElementById('t-shift'), 'shift');
     this.input.bindButton(document.getElementById('t-fly'), 'fly');
-    if (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window) { this.input.isTouch = true; this.ui.touchMode(true); }
+    // touch UI: the CrazyGames system info decides on the platform, pointer / touch support elsewhere
+    const touchDevice = sdk.active && sdk.device ? sdk.device !== 'desktop'
+      : (matchMedia('(pointer: coarse)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
+    if (touchDevice) { this.input.isTouch = true; this.ui.touchMode(true); }
 
     this.gfx.init(this.scene, this.camera, this.world);
     this.applySettings(true);
     this.setPaint(save.data.paint);
     this.rig.orbit.yaw = 2.45; this.rig.orbit.pitch = 0.12; this.rig.orbit.dist = 7.6; this.rig.orbit.floor = STAGE_TOP + 0.25;
-    this.updateShow(0, false);
     this.ui.loading(0.85, 'Warming up the shaders…');
     await nextFrame();
+    // Render the island once from the start line behind the loading screen, so shaders, shadow maps and
+    // all geometry are on the GPU before the first drive (otherwise the first seconds of play stutter).
+    this.syncModel(0);
+    this.rig.snap(this.car);
+    this.rig.update(1 / 60, this.car, null, {});
+    this.world.update(0, this.camera, this.car.pos);
+    try { if (this.gfx.renderer.compileAsync) await this.gfx.renderer.compileAsync(this.scene, this.camera); else this.gfx.renderer.compile(this.scene, this.camera); } catch (e) { /* not fatal */ }
+    this.gfx.render();
+    await nextFrame();
+    this.gfx.render();
+    this.gfx.benchmark();
+    this.updateShow(0, false);
     try { this.gfx.renderer.compile(this.scene, this.camera); } catch (e) { /* not fatal */ }
     this.gfx.render();
     this.ui.loading(1, 'Ready for take-off');
     await nextFrame();
 
-    sdk.onMute = (m) => this.audio.setMuted(m);
+    sdk.onMute = (m) => { this.audio.setMuted(m); this.syncMute(); };
     this.audio.setMuted(sdk.muted);
+    this.syncMute();
+    document.getElementById('btn-mute').addEventListener('click', () => this.toggleMute());
     const unlock = () => this.audio.unlock();
     addEventListener('pointerdown', unlock);
     addEventListener('keydown', unlock);
     addEventListener('touchend', unlock);
+    // Hidden tab / lost focus: keep the game state as it is (no auto-pause, no gameplayStop), just save and hush the audio.
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { if (this.state === 'play') this.act('pause'); this.audio.suspend(true); save.flush(); } else this.audio.suspend(false);
+      if (document.hidden) { this.audio.suspend(true); save.flush(); } else this.audio.suspend(false);
     });
     addEventListener('pagehide', () => save.flush());
     addEventListener('resize', () => this.gfx.resize(true));
@@ -208,6 +225,25 @@ class Game {
     if (first || s.quality !== this.gfx.setting) this.gfx.setQuality(s.quality);
     if (s.time !== this.world.sky.name || first) this.world.sky.setTime(s.time, !!first);
     this.rig.sens = s.sens;
+    this.audio.setUserMute(s.mute);
+    if (this.ui) this.syncMute();
+  }
+
+  // The CrazyGames muteAudio setting always wins: while it is on, the in-game toggle cannot unmute.
+  toggleMute() {
+    if (sdk.muted) { this.ui.toast('Sound is muted by the site', '', '', 1600); return; }
+    const s = save.data.settings;
+    s.mute = !s.mute;
+    this.audio.setUserMute(s.mute);
+    if (!s.mute) this.audio.play('click');
+    save.touch();
+    this.syncMute();
+    if (this.state === 'settings') this.ui.buildSettings();
+  }
+
+  syncMute() {
+    document.body.classList.toggle('muted', sdk.muted || !!save.data.settings.mute);
+    document.body.classList.toggle('platform-muted', !!sdk.muted);
   }
 
   cycleTime() {
@@ -303,7 +339,7 @@ class Game {
       case 'engage': {
         _d.set(-Math.sin(car.yaw), 0.15, -Math.cos(car.yaw));
         _v.set(0, 0.6, -2.3).applyQuaternion(car.quat).add(p);
-        fx.shockwave(_v, _d, e.fromRamp ? 12 : 7);
+        fx.shockwave(_v, _d, e.fromRamp ? (this.cine ? 7 : 12) : 7);
         fx.burst('ignite', _v.x, _v.y, _v.z, car.vel.x * 0.5, car.vel.y * 0.5, car.vel.z * 0.5, e.fromRamp ? 34 : 18);
         audio.play('ignite', { gain: e.fromRamp ? 1 : 0.7 });
         if (!e.fromRamp) audio.play('fold');
@@ -432,7 +468,7 @@ class Game {
       o.dist = damp(o.dist, sl.dist * (tall ? 1.18 : 1), 1.6, dt);
       o.panY = damp(o.panY, tall ? 0.75 : 0, 3, dt);
     }
-    s.fold = clamp(s.fold + (sl.fly ? 1 : -1) * dt / 0.7, 0, 1);
+    s.fold = s.override != null ? s.override : clamp(s.fold + (sl.fly ? 1 : -1) * dt / 0.7, 0, 1);
     s.lift = damp(s.lift, sl.fly ? 0.4 : 0, 3, dt);
     s.thrust = damp(s.thrust, sl.fly ? 0.3 : 0, 3, dt);
     s.hover = damp(s.hover, sl.fly ? 0.85 : 0, 2.2, dt);
@@ -459,6 +495,12 @@ class Game {
     requestAnimationFrame((t) => this.frame(t));
     const real = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
+    if (!this.manual) this.step(real);
+  }
+
+  // One frame of the game loop for `real` seconds of wall-clock time (also driven directly by local tests).
+  step(real, inject) {
+    if (inject) Object.assign(this.input.state, inject);
     const ev = this.input.poll(this.car.mode === 'fly');
     const drag = this.input.takeDrag();
     const car = this.car, st = this.input.state;
@@ -529,9 +571,16 @@ class Game {
 }
 
 const game = new Game();
-window.__game = game;
+// test hook for local development only; never exposed on CrazyGames or the public build
+try {
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]debug\b/.test(location.search);
+  if (local && !sdk.platform) window.__game = game;
+} catch (e) { /* ignore */ }
 game.boot().catch((err) => {
   console.error(err);
   const tip = document.getElementById('load-tip');
-  if (tip) tip.textContent = 'Could not start: WebGL is unavailable on this device.';
+  if (!tip) return;
+  const msg = String((err && (err.message || err)) || 'unknown error');
+  const webgl = /webgl|context/i.test(msg) || !window.WebGLRenderingContext;
+  tip.textContent = webgl ? `Could not start: WebGL is not available (${msg}). Try enabling hardware acceleration or another browser.` : `Could not start: ${msg}`;
 });

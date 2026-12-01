@@ -225,7 +225,21 @@ export class UI {
       row.appendChild(box); g.appendChild(row);
     };
     const a = group('Audio');
-    slider(a, 'Master volume', 'master'); slider(a, 'Music', 'music'); slider(a, 'Sound effects', 'sfx');
+    const platformMute = game.audio.muted;
+    if (platformMute) a.appendChild(el('p', 'set-note', 'Sound is muted by the site settings.'));
+    {
+      const row = el('div', 'set-row' + (platformMute ? ' locked' : ''), '<span>Sound</span>'), box = el('div', 'seg');
+      for (const [val, text] of [[false, 'On'], [true, 'Muted']]) {
+        const b = el('button', (platformMute ? val : !!s.mute === val) ? 'on' : '', text);
+        b.addEventListener('click', () => { if (platformMute || !!s.mute === val) return; game.toggleMute(); });
+        box.appendChild(b);
+      }
+      row.appendChild(box); a.appendChild(row);
+    }
+    const sliders = el('div', platformMute || s.mute ? 'locked-group' : '');
+    a.appendChild(sliders);
+    slider(sliders, 'Master volume', 'master'); slider(sliders, 'Music', 'music'); slider(sliders, 'Sound effects', 'sfx');
+    if (platformMute) sliders.querySelectorAll('.set-row').forEach((r) => r.classList.add('locked'));
     const v = group('Graphics');
     seg(v, 'Quality', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]);
     seg(v, 'Time of day', 'time', TIME_ORDER.map((k) => [k, TIMES[k].label]));

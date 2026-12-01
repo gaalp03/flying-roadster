@@ -79,9 +79,12 @@ Everything visual is generated in code at start-up (no model or texture download
 npm run zip
 ```
 
-creates `flying-roadster.zip` with `index.html` at the archive root, ready to upload. The SDK integration covers
-`loadingStart/Stop`, `gameplayStart/Stop` (menus, pause, photo mode, hidden tab), `happytime` on unlocks, the data module for saves
-(with a `localStorage` fallback off-platform) and the site-wide `muteAudio` setting.
+creates `flying-roadster.zip` with `index.html` at the archive root, ready to upload. The SDK v3 script is loaded from
+`index.html` `<head>`; on CrazyGames the game waits for (and retries) the SDK instead of disabling it. The integration covers
+`loadingStart/Stop`, `gameplayStart` only while driving or flying and `gameplayStop` on pause, menus and photo mode (a hidden
+tab never pauses the game or stops gameplay; it only saves), `happytime` on unlocks, the data module for saves (with a
+`localStorage` fallback off-platform), the device type from the SDK system info for the touch controls, and the site-wide
+`muteAudio` setting, which always overrides the in-game mute button and volume sliders.
 
 ### GitHub Pages
 

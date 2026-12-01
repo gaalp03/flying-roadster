@@ -53,6 +53,11 @@ export function buildGuide() {
   const len = rampStart - 8 - (SPAWN.x + 30), cw = 6;
   chevTex.repeat.set(len / (cw * 3), 1);
   const chevMat = new THREE.MeshBasicMaterial({ map: chevTex, color: new THREE.Color(1.5, 0.42, 0.1), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  // fade the chevrons out close to the camera so they never smear across the chase view
+  chevMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDist;').replace('#include <project_vertex>', '#include <project_vertex>\nvDist = -mvPosition.z;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDist;').replace('#include <opaque_fragment>', 'diffuseColor.a *= smoothstep(9.0, 32.0, vDist);\n#include <opaque_fragment>');
+  };
   const chev = new THREE.Mesh(new THREE.PlaneGeometry(len, cw).rotateX(-Math.PI / 2), chevMat);
   chev.position.set(SPAWN.x + 30 + len / 2, y + 0.05, z);
   group.add(chev);

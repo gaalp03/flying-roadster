@@ -1,38 +1,73 @@
-// Thin wrapper around the CrazyGames SDK v3. Every call is safe off-platform (GitHub Pages, local files).
+// Thin wrapper around the CrazyGames SDK v3. The SDK script tag sits in index.html <head>.
+// Every call is safe off-platform (GitHub Pages, local files).
 const SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// True when the page is served by (or embedded in) CrazyGames. There we never give up on the SDK.
+function onCrazyGames() {
+  const host = /(^|\.)crazygames\.[a-z.]+$/i;
+  try { if (host.test(location.hostname)) return true; } catch (e) { /* ignore */ }
+  try {
+    const anc = location.ancestorOrigins;
+    if (anc) for (let i = 0; i < anc.length; i++) if (host.test(new URL(anc[i]).hostname)) return true;
+  } catch (e) { /* ignore */ }
+  try { if (document.referrer && host.test(new URL(document.referrer).hostname)) return true; } catch (e) { /* ignore */ }
+  return false;
+}
+
+function injectScript() {
+  return new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = SDK_URL;
+    s.onload = () => resolve(true);
+    s.onerror = () => { s.remove(); resolve(false); };
+    document.head.appendChild(s);
+  });
+}
 
 export const sdk = {
   api: null,
   active: false,
+  platform: onCrazyGames(),
+  environment: 'none',
   playing: false,
   loading: false,
   muted: false,
   onMute: null,
+  device: null, // 'desktop' | 'tablet' | 'mobile' from the SDK system info
 
   async init() {
     try {
-      await new Promise((resolve, reject) => {
-        if (window.CrazyGames && window.CrazyGames.SDK) return resolve();
-        const s = document.createElement('script');
-        s.src = SDK_URL;
-        s.onload = resolve;
-        s.onerror = () => reject(new Error('sdk blocked'));
-        document.head.appendChild(s);
-        setTimeout(() => reject(new Error('sdk timeout')), 3500);
-      });
-      const api = window.CrazyGames.SDK;
-      await Promise.race([api.init(), new Promise((_, rej) => setTimeout(() => rej(new Error('init timeout')), 3500))]);
-      this.api = api;
-      this.active = api.environment === 'crazygames' || api.environment === 'local';
-      if (this.active) {
-        try {
-          this.muted = !!api.game.settings.muteAudio;
-          api.game.addSettingsChangeListener((s) => { this.muted = !!s.muteAudio; if (this.onMute) this.onMute(this.muted); });
-        } catch (e) { /* older SDK builds */ }
+      if (this.platform) {
+        // On CrazyGames: keep waiting and retrying until the SDK is there; never fall back to "disabled".
+        for (let attempt = 0; !(window.CrazyGames && window.CrazyGames.SDK); attempt++) {
+          if (attempt > 0) await injectScript();
+          if (!(window.CrazyGames && window.CrazyGames.SDK)) await wait(Math.min(1000 * (attempt + 1), 5000));
+        }
+        await window.CrazyGames.SDK.init();
+      } else {
+        if (!(window.CrazyGames && window.CrazyGames.SDK)) return this.finish(null);
+        const ok = await Promise.race([window.CrazyGames.SDK.init().then(() => true, () => false), wait(3500).then(() => false)]);
+        if (!ok) return this.finish(null);
       }
+      return this.finish(window.CrazyGames.SDK);
     } catch (e) {
-      this.api = null;
-      this.active = false;
+      // init itself rejected: on the platform try once more after a pause, elsewhere play without it
+      if (this.platform && !this.retried) { this.retried = true; await wait(2000); return this.init(); }
+      return this.finish(null);
+    }
+  },
+
+  finish(api) {
+    this.api = api;
+    this.environment = api ? api.environment : 'none';
+    this.active = !!api && (this.environment === 'crazygames' || this.environment === 'local');
+    if (this.active) {
+      try {
+        this.muted = !!api.game.settings.muteAudio;
+        api.game.addSettingsChangeListener((s) => { this.muted = !!s.muteAudio; if (this.onMute) this.onMute(this.muted); });
+      } catch (e) { /* older SDK builds */ }
+      try { this.device = api.info.systemInfo.device.type || null; } catch (e) { this.device = null; }
     }
     return this.active;
   },
@@ -50,7 +85,7 @@ export const sdk = {
 
   getItem(key) {
     if (this.active) {
-      try { const v = this.api.data.getItem(key); if (v !== undefined) return v; } catch (e) { /* fall through */ }
+      try { const v = this.api.data.getItem(key); if (v !== undefined && v !== null) return v; } catch (e) { /* fall through */ }
     }
     try { return localStorage.getItem(key); } catch (e) { return null; }
   },

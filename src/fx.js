@@ -139,9 +139,9 @@ export class Effects {
       for (let i = 0; i < uv.count; i++) uv.setY(i, 1 + p.getY(i));
     }
     this.lifts = [];
-    for (const w of carModel.wheels) {
+    for (const lp of carModel.liftPoints) {
       const m = new THREE.Mesh(down, this.liftMat);
-      m.position.set(w.s * 0.74, 0.17, w.z);
+      m.position.copy(lp);
       m.visible = false;
       carModel.body.add(m);
       this.lifts.push(m);

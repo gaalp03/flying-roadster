@@ -295,3 +295,12 @@ body.photo-clean #vignette { opacity: 0.6; }
 .ch .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--red), #ff8a4a); }
 .ch .num { position: absolute; right: 12px; bottom: 12px; font: 600 11px/1 var(--display); letter-spacing: 0.1em; color: var(--dim); }
 @media (max-width: 640px) { .ch-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* mute */
+#btn-mute .snd-off { display: none; }
+body.muted #btn-mute .snd-on { display: none; }
+body.muted #btn-mute .snd-off { display: block; }
+body.muted #btn-mute { background: rgba(226, 32, 44, 0.75); }
+body.platform-muted #btn-mute { opacity: 0.55; cursor: not-allowed; }
+.set-note { margin: -2px 0 8px; font-size: 12px; color: var(--dim); letter-spacing: 0.04em; }
+.set-row.locked { opacity: 0.45; pointer-events: none; }
