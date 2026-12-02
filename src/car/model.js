@@ -5,7 +5,7 @@ import { Batch } from '../world/batch.js';
 // Hand-built procedural roadster (no imported meshes). Origin: on the ground, centred between the axles; +z forward.
 export const DIM = {
   frontZ: 1.38, rearZ: -1.34, wheelbase: 2.72, trackHalf: 0.85,
-  rFront: 0.355, rRear: 0.372, wFront: 0.27, wRear: 0.32, height: 1.09, length: 4.6,
+  rFront: 0.34, rRear: 0.37, wFront: 0.27, wRear: 0.32, height: 1.09, length: 4.6,
 };
 
 export const PAINTS = [
@@ -35,23 +35,23 @@ const Z_NOSE = 2.42, Z_TAIL = -2.18, Z_C0 = -0.15, Z_C1 = -2.0;
 const Y_FLOOR = 0.14, Y_SILL = 0.27;
 // body-colour skin reaches lower at the nose so the black chin stays a thin splitter
 const yS = (z) => Y_SILL - 0.045 * smoothstep(1.85, 2.4, z) + 0.02 * smoothstep(-1.85, -2.18, z);
-const ARCH = [{ z: DIM.frontZ, r: DIM.rFront, a: DIM.rFront + 0.035 }, { z: DIM.rearZ, r: DIM.rRear, a: DIM.rRear + 0.035 }];
+const ARCH = [{ z: DIM.frontZ, r: DIM.rFront, a: DIM.rFront + 0.03 }, { z: DIM.rearZ, r: DIM.rRear, a: DIM.rRear + 0.035 }];
 
 const cv = (keys) => curve(keys.slice().sort((a, b) => a[0] - b[0]));
 const P = {
   // shoulder crease that runs unbroken from the nose tip to the tail
-  ySh: cv([[-2.18, 0.735], [-1.95, 0.775], [-1.5, 0.82], [-1.2, 0.822], [-0.75, 0.786], [-0.15, 0.752], [0.5, 0.746], [1.0, 0.775], [1.38, 0.8], [1.75, 0.756], [2.1, 0.6], [2.42, 0.4]]),
-  wSh: cv([[-2.18, 0.84], [-1.95, 0.93], [-1.5, 0.975], [-1.2, 0.97], [-0.75, 0.92], [-0.15, 0.875], [0.5, 0.87], [1.0, 0.89], [1.38, 0.91], [1.75, 0.86], [2.1, 0.62], [2.42, 0.16]]),
+  ySh: cv([[-2.18, 0.735], [-1.95, 0.775], [-1.5, 0.82], [-1.2, 0.822], [-0.75, 0.786], [-0.15, 0.752], [0.5, 0.742], [1.0, 0.742], [1.38, 0.745], [1.75, 0.69], [2.1, 0.57], [2.42, 0.4]]),
+  wSh: cv([[-2.18, 0.84], [-1.95, 0.93], [-1.5, 0.975], [-1.2, 0.97], [-0.75, 0.92], [-0.15, 0.875], [0.5, 0.87], [1.0, 0.885], [1.38, 0.895], [1.65, 0.84], [1.95, 0.66], [2.2, 0.42], [2.42, 0.1]]),
   bulge: cv([[-2.18, 0.03], [-1.7, 0.07], [-1.34, 0.08], [-0.8, 0.055], [0, 0.045], [0.8, 0.05], [1.38, 0.055], [2.0, 0.035], [2.42, 0.01]]),
   // hood centre line: a long, nearly flat plane rising gently to the glass
-  yHood: cv([[Z_C0, 0.758], [0.4, 0.735], [1.0, 0.705], [1.4, 0.675], [1.8, 0.625], [2.1, 0.55], [2.3, 0.47], [2.42, 0.4]]),
+  yHood: cv([[Z_C0, 0.758], [0.4, 0.738], [1.0, 0.712], [1.4, 0.69], [1.8, 0.635], [2.1, 0.56], [2.3, 0.475], [2.42, 0.4]]),
   yDeck: cv([[Z_TAIL, 0.73], [Z_C1, 0.755]]),
   // how far the fender crown reaches in from the crease before the hood plane takes over
-  fw: cv([[-2.18, 0.2], [-1.3, 0.26], [Z_C0, 0.16], [0.6, 0.3], [1.38, 0.4], [1.9, 0.3], [2.42, 0.04]]),
+  fw: cv([[-2.18, 0.2], [-1.3, 0.26], [Z_C0, 0.16], [0.6, 0.22], [1.38, 0.26], [1.9, 0.18], [2.42, 0.03]]),
   // canopy: base outline on the deck and the crown line
   wB: cv([[Z_C0, 0.62], [-0.4, 0.69], [-0.9, 0.72], [-1.3, 0.7], [-1.65, 0.6], [-1.85, 0.46], [Z_C1, 0.3]]),
   yB: cv([[Z_C0, 0.755], [-0.6, 0.765], [-1.3, 0.775], [Z_C1, 0.755]]),
-  yT: cv([[Z_C0, 0.758], [-0.32, 0.9], [-0.55, 1.0], [-0.85, 1.07], [-1.15, 1.085], [-1.45, 1.04], [-1.7, 0.95], [-1.88, 0.85], [Z_C1, 0.772]]),
+  yT: cv([[Z_C0, 0.758], [-0.35, 0.86], [-0.62, 0.935], [-0.9, 0.98], [-1.15, 0.992], [-1.42, 0.965], [-1.68, 0.9], [-1.88, 0.83], [Z_C1, 0.772]]),
 };
 const wMax = (z) => P.wSh(z) + P.bulge(z);
 const wSill = (z) => wMax(z) - 0.055;
@@ -313,24 +313,33 @@ function buildInterior(m) {
   g.add(new THREE.Mesh(tub, m.cabin));
   const wf = P.wB(Z_C0 - 0.05);
   B(wf * 2, 0.46, 0.03, 0, 0.53, Z_C0 - 0.05, m.cabin);                  // front bulkhead under the windshield base
-  B(1.3, 0.12, 0.3, 0, 0.7, -0.33, m.cabin, -0.18);                     // dash
-  B(1.16, 0.015, 0.2, 0, 0.765, -0.36, m.trimSoft, -0.18);              // dash top
-  B(0.26, 0.15, 0.012, 0, 0.73, -0.47, m.screen, -0.5);                 // centre screen
+  B(1.3, 0.12, 0.3, 0, 0.66, -0.36, m.cabin, -0.18);                    // dash
+  B(1.16, 0.015, 0.2, 0, 0.725, -0.39, m.trimSoft, -0.18);             // dash top
+  B(0.26, 0.13, 0.012, 0, 0.69, -0.5, m.screen, -0.5);                  // centre screen
   B(0.18, 0.16, 0.95, 0, 0.4, -0.95, m.cabin);                           // centre console
   B(1.1, 0.5, 0.03, 0, 0.56, -1.5, m.cabin);                             // bulkhead behind the seats
-  B(0.84, 0.02, 0.44, 0, 0.79, -1.72, m.cabin);                          // shelf under the rear glass
+  B(0.84, 0.02, 0.44, 0, 0.77, -1.72, m.cabin);                          // shelf under the rear glass
   for (const sd of [1, -1]) {
     const x = sd * 0.33;
-    B(0.44, 0.09, 0.46, x, 0.37, -1.0, m.seat);                          // cushion
-    B(0.46, 0.06, 0.4, x, 0.42, -1.0, m.seatSide);                       // bolsters
-    B(0.44, 0.56, 0.09, x, 0.66, -1.28, m.seat, -0.3);                   // backrest
-    B(0.48, 0.5, 0.04, x, 0.64, -1.32, m.seatSide, -0.3);                // shell
-    B(0.24, 0.15, 0.08, x, 0.95, -1.38, m.seat, -0.3);                   // headrest
+    B(0.44, 0.08, 0.46, x, 0.34, -1.0, m.seat);                          // cushion
+    B(0.46, 0.05, 0.4, x, 0.385, -1.0, m.seatSide);                      // bolsters
+    B(0.44, 0.5, 0.09, x, 0.58, -1.28, m.seat, -0.42);                   // backrest
+    B(0.48, 0.46, 0.04, x, 0.56, -1.32, m.seatSide, -0.42);              // shell
+    B(0.24, 0.13, 0.08, x, 0.83, -1.42, m.seat, -0.42);                  // headrest
   }
-  const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.017, 6, 20, Math.PI * 1.2).rotateZ(-0.1 * Math.PI).rotateX(-0.4), m.trimSoft);
-  yoke.position.set(0.33, 0.76, -0.6);
+  // yoke: open-top rectangular wheel with two grips on a hub
+  const yoke = new THREE.Group();
+  const Y = (w, h, d, x, y, mat = m.trimSoft) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, 0); yoke.add(o); };
+  Y(0.3, 0.028, 0.03, 0, -0.055);              // lower bar
+  Y(0.034, 0.12, 0.034, -0.15, -0.005);        // left grip
+  Y(0.034, 0.12, 0.034, 0.15, -0.005);         // right grip
+  Y(0.11, 0.06, 0.04, 0, -0.03, m.seatSide);  // hub
+  Y(0.06, 0.012, 0.012, 0, 0.01, m.screen);  // hub light
+  yoke.position.set(0.33, 0.68, -0.62);
+  yoke.rotation.x = -0.55;
   g.add(yoke);
-  B(0.05, 0.05, 0.16, 0.33, 0.73, -0.52, m.trimSoft, -0.4);
+  B(0.05, 0.05, 0.16, 0.33, 0.65, -0.54, m.trimSoft, -0.55);
+  B(0.06, 0.04, 0.02, 0.33, 0.715, -0.5, m.screen, -0.6);             // driver display
   return g;
 }
 
@@ -472,7 +481,7 @@ export class CarModel {
         }
         add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.016, 6, false), m.paint, true);
         // well liner: a half tube over the wheel, kept under the deck skin everywhere
-        const xo = wSill(w.z) + 0.01, xi = 0.43, pos = [], idx = [], nx = 8, nt = 24;
+        const xo = wSill(w.z) - 0.02, xi = 0.43, pos = [], idx = [], nx = 8, nt = 24;
         for (let i = 0; i <= nx; i++) {
           const x = lerp(xi, xo, i / nx);
           for (let j = 0; j <= nt; j++) {
@@ -490,7 +499,7 @@ export class CarModel {
         lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
         lg.setIndex(idx);
         lg.computeVertexNormals();
-        add(lg, m.liner);
+        (this.liners = this.liners || {})[`${w.z}:${sd}`] = add(lg, m.liner);
       }
     }
 
@@ -546,14 +555,16 @@ export class CarModel {
       this.body.add(mesh);
       return { geo, mesh };
     };
-    const xo = wSill(arch.z) - 0.02, xi = 0.42;
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1, arch.a * 2 * 0.97).rotateX(Math.PI / 2), m.black);
+    const xo = wSill(arch.z) - 0.01, xi = 0.42;
+    const span = Math.sqrt(arch.a * arch.a - (arch.r - Y_SILL) ** 2) + 0.012;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1, span * 2).rotateX(Math.PI / 2), m.paint);
     plate.position.set(d.s * xi, Y_FLOOR - 0.004, arch.z);
     this.body.add(plate);
     const port = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.15, 24).rotateX(Math.PI / 2), jetMat);
     port.position.set(d.s * 0.64, Y_FLOOR - 0.008, arch.z);
     this.body.add(port);
-    return { d, arch, skin: mk(cols * rows, m.paint), sill: mk(cols * 3, m.black), plate, port, xo, xi, cols, rows, k: -1 };
+    plate.castShadow = true;
+    return { d, arch, span, skin: mk(cols * rows, m.paint), sill: mk(cols * 3, m.black), plate, port, xo, xi, cols, rows, k: -1, liner: this.liners[`${arch.z}:${d.s}`] };
   }
 
   updateCover(c, k) {
@@ -563,15 +574,16 @@ export class CarModel {
     c.skin.mesh.visible = c.sill.mesh.visible = c.plate.visible = c.port.visible = vis;
     if (!vis) return;
     const { d, arch, cols, rows } = c, S = c.skin.geo.attributes.position, L = c.sill.geo.attributes.position;
-    const span = Math.sqrt(arch.a * arch.a - (arch.r - Y_FLOOR) ** 2) * 0.995;
+    const span = c.span;
+    if (c.liner) c.liner.visible = k < 0.999;
     for (let i = 0; i < cols; i++) {
       const dz = lerp(-span, span, i / (cols - 1)), z = arch.z + dz;
-      const top = arch.r + Math.sqrt(Math.max(0, arch.a * arch.a - dz * dz)) + 0.01;
+      const top = Math.max(Y_SILL, arch.r + Math.sqrt(Math.max(0, arch.a * arch.a - dz * dz))) + 0.01;
       const bottom = top - (top - Y_FLOOR) * k;
       const skinBottom = Math.max(bottom, Math.min(top, Y_SILL));
       for (let j = 0; j < rows; j++) {
         const y = lerp(top, skinBottom, j / (rows - 1));
-        S.setXYZ(j * cols + i, d.s * (sideX(z, y) + 0.003), y, z);
+        S.setXYZ(j * cols + i, d.s * (sideX(z, y) + 0.005), y, z);
       }
       const sb = Math.min(skinBottom, Y_SILL);
       for (let j = 0; j < 3; j++) {
