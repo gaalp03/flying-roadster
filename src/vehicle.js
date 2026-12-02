@@ -309,7 +309,11 @@ export class Vehicle {
     this.braking = input.throttle < 0 && vF > 1;
     this.boosting = false;
 
-    let vyT = input.boost ? 27 : input.shift ? -30 : 0;
+    // climbing out of a water hover: a firm upward kick the moment climb is pressed, held for a moment so the car
+    // always breaks free of the surface, wherever it is over the sea (also during the edge turn-back)
+    if (this.waterHover && (input.boost || input.boostPressed)) { this.vel.y = Math.max(this.vel.y, 14); this.waterLift = 0.8; this.waterHover = false; }
+    this.waterLift = Math.max(0, (this.waterLift || 0) - dt);
+    let vyT = input.boost || this.waterLift > 0 ? 27 : input.shift ? -30 : 0;
     if (p.y > CEILING - 80) vyT = Math.min(vyT, (CEILING - p.y) * 0.35);
     // landing flare: slow the descent close to the surface so touchdowns are gentle
     const flare = -(2.5 + this.alt * 1.7);
@@ -341,7 +345,7 @@ export class Vehicle {
     // Water: the roadster cannot land on it, it hovers just above the surface ("water hover") and can be driven
     // to the shore with the throttle, where it touches down on its own, or climb away.
     const wasHover = this.waterHover;
-    this.waterHover = water && this.alt < 2.2;
+    this.waterHover = water && this.alt < 2.2 && this.waterLift <= 0;
     if (this.waterHover) this.waterT = this.time;
     if (this.waterHover && !wasHover) this.emit('waterHover', {});
     const fromWater = !water && this.time - (this.waterT ?? -99) < 1.5 && this.alt < 3 && !input.boost;

@@ -149,6 +149,7 @@ class Game {
     this.state = s;
     this.ui.show(s === 'play' ? null : s);
     if (s === 'play') sdk.gameplayStart(); else sdk.gameplayStop();
+    if (s === 'play') { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); } // keys go to the game, not a leftover focused control
     if (s === 'menu' || s === 'garage') this.inHall = true;
     else if (s === 'play' || s === 'pause' || s === 'photo') this.inHall = false;
     this.rig.orbit.floor = this.inHall ? STAGE_TOP + 0.25 : null;

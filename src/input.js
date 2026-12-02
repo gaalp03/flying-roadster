@@ -40,7 +40,8 @@ export class Input {
 
     addEventListener('keydown', (e) => {
       if (this.capture) { e.preventDefault(); const cb = this.capture; this.capture = null; cb(e.code); return; }
-      if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      // form fields keep their keys only while they are actually on screen (a hidden photo-mode slider can keep focus)
+      if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.offsetParent !== null) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.down.add(e.code);
