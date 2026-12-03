@@ -20,11 +20,16 @@ export const CHALLENGES = [
   { id: 'speed', name: 'Light Speed', desc: 'Hit 340 km/h', n: 340, v: (s) => s.topSpeed * 3.6, reward: 800, unit: 'km/h' },
   { id: 'alt', name: 'Cloud Nine', desc: 'Climb to 400 m altitude', n: 400, v: (s) => s.maxAlt, reward: 800, unit: 'm' },
   { id: 'combo', name: 'Showtime', desc: 'Bank a single 5,000 point combo', n: 5000, v: (s) => s.bestCombo, reward: 1500 },
+  { id: 'race1', name: 'Green Flag', desc: 'Finish any race', n: 1, v: (s) => s.races || 0, reward: 500 },
+  { id: 'gold3', name: 'Podium Regular', desc: 'Win 3 gold medals', n: 3, v: (s) => s.golds || 0, reward: 2500 },
+  { id: 'goldAll', name: 'Ace of the Island', desc: 'Win gold on every race', n: 6, v: (s) => s.golds || 0, reward: 6000 },
+  { id: 'cores12', name: 'Scavenger', desc: 'Collect 12 power cores', n: 12, v: (s, d) => (d.cores || []).length, reward: 1500 },
+  { id: 'coresAll', name: 'Core Hunter', desc: 'Collect every power core', n: 24, v: (s, d) => (d.cores || []).length, reward: 4000 },
 ];
 
 export function progress(c) {
   const s = save.data.stats;
-  return Math.min(c.n, c.v(s) || 0);
+  return Math.min(c.n, c.v(s, save.data) || 0);
 }
 
 export function isDone(c) { return save.data.done.includes(c.id); }
@@ -34,7 +39,7 @@ export function checkChallenges() {
   const d = save.data, out = [];
   for (const c of CHALLENGES) {
     if (d.done.includes(c.id)) continue;
-    if ((c.v(d.stats) || 0) >= c.n) { d.done.push(c.id); out.push(c); }
+    if ((c.v(d.stats, d) || 0) >= c.n) { d.done.push(c.id); out.push(c); }
   }
   return out;
 }

@@ -39,6 +39,8 @@
       <div id="combo-pot"><span id="combo-pts">0</span><span id="combo-mult">×1</span></div>
       <div id="combo-timer"><i></i></div>
     </div>
+    <div id="race-hud" class="hidden"><div class="rh-name" id="rh-name"></div><div class="rh-time" id="rh-time">0:00.00</div><div class="rh-row"><span id="rh-cp">CP 0/0</span><span id="rh-pos">1ST</span></div><div class="rh-split" id="rh-split"></div></div>
+    <div id="countdown"></div>
     <div id="toasts"></div>
     <div id="hint" class="hidden"></div>
     <div id="touch" class="hidden">
@@ -68,6 +70,7 @@
     <nav>
       <button class="btn primary" data-act="play">PLAY</button>
       <button class="btn" data-act="garage">GARAGE</button>
+      <button class="btn" data-act="races">RACES <span class="ch-count" id="race-count-menu"></span></button>
       <button class="btn" data-act="challenges">CHALLENGES <span class="ch-count" id="ch-count-menu"></span></button>
       <button class="btn" data-act="settings">SETTINGS</button>
       <button class="btn" data-act="help">HOW TO PLAY</button>
@@ -83,6 +86,8 @@
       <div id="pause-stats" class="stats"></div>
       <nav>
         <button class="btn primary" data-act="resume">RESUME</button>
+        <button class="btn hidden" data-act="quitrace" id="btn-quitrace">QUIT RACE</button>
+        <button class="btn" data-act="races">RACES</button>
         <button class="btn" data-act="garage">GARAGE</button>
         <button class="btn" data-act="challenges">CHALLENGES <span class="ch-count" id="ch-count-pause"></span></button>
         <button class="btn" data-act="photo">PHOTO MODE</button>
@@ -117,6 +122,28 @@
       <h2>HOW TO PLAY</h2>
       <div class="scroll" id="help-body"></div>
       <nav class="row"><button class="btn primary" data-act="back">GOT IT</button></nav>
+    </div>
+  </section>
+
+  <!-- races -->
+  <section id="races" class="hidden">
+    <div class="sheet wide">
+      <h2>RACES <span id="races-sum"></span></h2>
+      <div class="scroll" id="races-body"></div>
+      <nav class="row"><button class="btn" data-act="back">BACK</button></nav>
+    </div>
+  </section>
+
+  <!-- race results -->
+  <section id="results" class="hidden">
+    <div class="sheet">
+      <h2 id="res-title">FINISH</h2>
+      <div id="res-body"></div>
+      <nav>
+        <button class="btn primary" data-act="retry">RETRY</button>
+        <button class="btn" data-act="nextrace" id="res-next">NEXT RACE</button>
+        <button class="btn ghost" data-act="freeroam">FREE ROAM</button>
+      </nav>
     </div>
   </section>
 

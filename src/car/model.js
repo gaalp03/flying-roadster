@@ -23,6 +23,7 @@ export const PAINTS = [
   { id: 'gold', name: 'Solar Gold', color: '#c9961c', metal: 0.95, rough: 0.24, coat: 1, cost: 100000 },
   { id: 'matte', name: 'Carbon Matte', color: '#141416', metal: 0.2, rough: 0.78, coat: 0, cost: 125000 },
   { id: 'chrome', name: 'Liquid Chrome', color: '#c9ccd2', metal: 1, rough: 0.06, coat: 1, cost: 150000 },
+  { id: 'aurum', name: 'Aurum Leaf', color: '#d9b45c', metal: 1, rough: 0.16, coat: 1, cost: null, cores: true },
 ];
 
 // ---------------------------------------------------------------- body

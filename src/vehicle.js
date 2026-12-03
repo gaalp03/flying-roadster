@@ -31,6 +31,7 @@ export class Vehicle {
   }
 
   reset(x, z, yaw) {
+    if (!this.upg) this.upg = { fly: 1, climb: 1, regen: 1, road: 1 };
     this.world.ground(x, 5000, z, _g);
     this.pos.set(x, Math.max(_g.h, 0), z);
     this.prev.copy(this.pos);
@@ -153,7 +154,7 @@ export class Vehicle {
 
     // engine, brakes, drag
     this.boosting = input.boost && this.boost > 0.01 && input.throttle >= 0 && vF > -1;
-    const top = this.boosting ? TOP_BOOST : TOP;
+    const top = this.boosting ? TOP_BOOST * this.upg.road : TOP;
     let acc = 0;
     this.braking = false;
     if (this.boosting || input.throttle > 0) {
@@ -175,7 +176,7 @@ export class Vehicle {
       vL *= Math.exp(-(drift ? 2.3 : 11.5) * surfGrip * dt);
     }
     this.slip = Math.abs(vL);
-    this.boost = clamp(this.boost + (this.boosting ? -0.3 : 0.085) * dt, 0, 1);
+    this.boost = clamp(this.boost + (this.boosting ? -0.3 : 0.085 * this.upg.regen) * dt, 0, 1);
     this.thrust = damp(this.thrust, this.boosting ? 1 : 0, 8, dt);
     this.lift = damp(this.lift, 0, 6, dt);
     this.vel.x = sy * vF + cy * vL;
@@ -300,7 +301,8 @@ export class Vehicle {
     this.yaw += this.yawRate * dt;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     let vF = this.vel.x * sy + this.vel.z * cy, vL = this.vel.x * cy - this.vel.z * sy;
-    if (input.throttle > 0) vF += 26 * input.throttle * clamp(1 - vF / TOP_FLY, 0, 1) * dt;
+    const topFly = TOP_FLY * this.upg.fly;
+    if (input.throttle > 0) vF += 26 * this.upg.fly * input.throttle * clamp(1 - vF / topFly, 0, 1) * dt;
     else if (input.throttle < 0) vF += (vF > 0 ? 34 : 12 * clamp(1 + vF / 12, 0, 1)) * input.throttle * dt;
     else vF -= vF * 0.2 * dt;
     vL *= Math.exp(-3.4 * dt);
@@ -313,7 +315,7 @@ export class Vehicle {
     // always breaks free of the surface, wherever it is over the sea (also during the edge turn-back)
     if (this.waterHover && (input.boost || input.boostPressed)) { this.vel.y = Math.max(this.vel.y, 14); this.waterLift = 0.8; this.waterHover = false; }
     this.waterLift = Math.max(0, (this.waterLift || 0) - dt);
-    let vyT = input.boost || this.waterLift > 0 ? 27 : input.shift ? -30 : 0;
+    let vyT = input.boost || this.waterLift > 0 ? 27 * this.upg.climb : input.shift ? -30 : 0;
     if (p.y > CEILING - 80) vyT = Math.min(vyT, (CEILING - p.y) * 0.35);
     // landing flare: slow the descent close to the surface so touchdowns are gentle
     const flare = -(2.5 + this.alt * 1.7);

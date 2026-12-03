@@ -82,6 +82,21 @@ export class Minimap {
       g.fillStyle = '#5fe6ff';
       g.beginPath(); g.arc(dx * k, dz * k, 2.2 / scale, 0, 7); g.fill();
     }
+    // race starts (gold), the next race gate, and power cores close by
+    const ex = this.extra ? this.extra() : null;
+    if (ex) {
+      const dot = (x, z, r, col, far) => {
+        const dx = x - car.pos.x, dz = z - car.pos.z;
+        if (!far && dx * dx + dz * dz > this.range * this.range * 1.1) return;
+        const d = Math.hypot(dx, dz), lim = this.range * 0.95;
+        const kx = d > lim ? (dx / d) * lim : dx, kz = d > lim ? (dz / d) * lim : dz;
+        g.fillStyle = col;
+        g.beginPath(); g.arc(kx * k, kz * k, r / scale, 0, 7); g.fill();
+      };
+      for (const c of ex.cores) { const dx = c.x - car.pos.x, dz = c.z - car.pos.z; if (dx * dx + dz * dz < 260 * 260) dot(c.x, c.z, 2.6, '#ffd24a'); }
+      for (const m of ex.markers) { dot(m.p.x, m.p.z, 4.4, '#1a1206'); dot(m.p.x, m.p.z, 3.4, '#ffb21e'); }
+      if (ex.gate) { dot(ex.gate.x, ex.gate.z, 5, '#1a1206', true); dot(ex.gate.x, ex.gate.z, 4, '#ffe14a', true); }
+    }
     g.restore();
     // car arrow
     g.save();

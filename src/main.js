@@ -18,6 +18,8 @@ import { UI } from './ui.js';
 import { buildShowroom, STAGE_TOP } from './world/showroom.js';
 import { CHALLENGES } from './challenges.js';
 import { daily, DAILY_REWARD } from './daily.js';
+import { Race } from './race.js';
+import { Cores } from './cores.js';
 import { damp, dampAngle } from './util.js';
 
 // Main-menu presentation: each slide poses the car and the camera.
@@ -27,6 +29,8 @@ const SLIDES = [
   { title: 'WHEELS UP', text: 'The wheels fold away, the cold-gas thrusters fire and the roadster simply flies.', yaw: 3.95, pitch: 0.08, dist: 8.6, fly: 1 },
   { title: 'FLY ANYWHERE', text: 'Thread the ring chains, skim the bay, slip under the bridge, land on a rooftop.', yaw: 1.5, pitch: 0.3, dist: 8.4, fly: 1 },
   { title: 'STUNT FOR PAINT', text: 'Flips, drifts, near misses and combos earn points that unlock 13 more colours.', yaw: 5.3, pitch: 0.14, dist: 7.8, fly: 0 },
+  { title: 'RACE THE ACE', text: 'Six time trials through city, sea and sky. Beat the rival, chase your ghost, win gold.', yaw: 0.4, pitch: 0.1, dist: 8.0, fly: 1 },
+  { title: 'HUNT THE CORES', text: '24 power cores hidden around the island unlock thruster upgrades and a gold finish.', yaw: 4.4, pitch: 0.2, dist: 8.4, fly: 0 },
   { title: 'FRAME THE SHOT', text: 'Photo mode with golden hour, clear day and night. Save it and show it off.', yaw: 2.9, pitch: 0.42, dist: 9.0, fly: 0 },
 ];
 
@@ -88,7 +92,11 @@ class Game {
     this.fx = new Effects(this.scene, this.model);
     this.input = new Input(canvas, save.data.keys);
     this.stunts = new Stunts(this);
+    this.race = new Race(this);
+    this.cores = new Cores(this);
+    for (const c of CHALLENGES) if (c.id === 'coresAll') { c.n = this.cores.total; c.desc = `Collect all ${c.n} power cores`; }
     this.minimap = new Minimap(document.getElementById('minimap'), this.world);
+    this.minimap.extra = () => ({ markers: this.race.active ? [] : this.race.markers, cores: this.cores.pts.filter((p, i) => !this.cores.has(i)), gate: this.race.active && this.race.course ? this.race.course.gates[this.race.idx].p : null });
     this.input.onTouchMode = (on) => this.ui.touchMode(on);
     this.input.onDevice = (d) => this.onDevice(d);
     this.input.onJoy = (o, dx, dy, a) => this.ui.joy(o, dx, dy, a);
@@ -196,6 +204,11 @@ class Game {
       case 'settings': this.returnTo = this.state; this.setState('settings'); break;
       case 'help': this.returnTo = this.state; this.setState('help'); break;
       case 'challenges': this.returnTo = this.state; this.setState('challenges'); break;
+      case 'races': this.returnTo = this.state; this.setState('races'); break;
+      case 'quitrace': this.race.quit(); this.setState('play'); break;
+      case 'retry': if (this.lastResult) this.race.start(this.lastResult.course.id); break;
+      case 'nextrace': if (this.lastResult) this.race.start(this.lastResult.next.id); break;
+      case 'freeroam': this.setState('play'); break;
       case 'photo':
         if (this.state === 'play' || this.state === 'pause') {
           this.endCinematic();
@@ -207,12 +220,14 @@ class Game {
         }
         break;
       case 'menu':
+        this.race.quit(true);
         this.stunts.bank();
         this.car.reset(SPAWN.x, SPAWN.z, SPAWN.yaw);
         this.syncModel(0);
         this.setState('menu');
         break;
       case 'respawn':
+        this.race.quit(true);
         this.stunts.fail();
         this.car.reset(SPAWN.x, SPAWN.z, SPAWN.yaw);
         this.rig.snap(this.car); this.fx.reset();
@@ -225,7 +240,7 @@ class Game {
           this.setPaint(save.data.paint);
           this.ui.gSel = null;
         }
-        this.setState(this.state === 'photo' ? 'play' : this.returnTo === 'pause' ? 'pause' : 'menu');
+        this.setState(this.state === 'photo' || this.state === 'results' ? 'play' : this.returnTo === 'pause' ? 'pause' : 'menu');
         break;
       default:
     }
@@ -288,6 +303,12 @@ class Game {
       this.input.rumble(0.5, 220);
       this.stunts.award(bonus);
     }, 1400);
+  }
+
+  showResults(r) {
+    this.lastResult = r;
+    this.setState('results');
+    this.ui.buildResults(r);
   }
 
   onDailyDone() {
@@ -402,7 +423,7 @@ class Game {
         audio.play('whoosh2', { rate: 0.55, gain: 0.8 });
         this.launch = { t: 0 };
         this.liftFx = Math.max(this.liftFx, 0.35);
-        if (save.data.settings.cinematic) {
+        if (save.data.settings.cinematic && !this.race.active) {
           this.cine = { t: 0, dur: 2.8 };
           this.rig.startCinematic(car, 2.8);
           this.ui.cinematic(true);
@@ -480,7 +501,7 @@ class Game {
         this.launch = null;
         this.ui.toast('Splashdown', 'bad', 'Back to dry land', 1600);
         setTimeout(() => this.ui.fade(true), 250);
-        setTimeout(() => { this.car.respawn(); this.rig.snap(this.car); this.fx.reset(); this.syncModel(0); this.ui.fade(false); this.respawning = false; }, 640);
+        setTimeout(() => { if (this.race.active) this.race.respawn(); else this.car.respawn(); this.rig.snap(this.car); this.fx.reset(); this.syncModel(0); this.ui.fade(false); this.respawning = false; }, 640);
         break;
       default:
     }
@@ -497,6 +518,7 @@ class Game {
     }
     if (car.events.length) { const list = car.events.splice(0); for (const e of list) this.handle(e); }
     this.stunts.update(H, car);
+    this.race.update(H);
   }
 
   // Test hook: advance the simulation without rendering.
@@ -589,10 +611,10 @@ class Game {
     if (this.state === 'play') {
       if (ev.pause) this.act('pause');
       else if (ev.photo) this.act('photo');
-      else if (ev.reset && !this.respawning) { this.stunts.fail(); car.respawn(); this.rig.snap(car); this.fx.reset(); }
+      else if (ev.reset && !this.respawning) { this.stunts.fail(); if (this.race.active) this.race.respawn(); else car.respawn(); this.rig.snap(car); this.fx.reset(); }
     } else if (ev.pause) {
       if (this.state === 'pause') this.act('resume');
-      else if (this.state === 'photo' || this.state === 'garage' || this.state === 'settings' || this.state === 'help' || this.state === 'challenges') this.act('back');
+      else if (['photo', 'garage', 'settings', 'help', 'challenges', 'races', 'results'].includes(this.state)) this.act('back');
     } else if (this.state === 'photo' && ev.photo) this.act('back');
 
     if (this.state === 'play') {
@@ -628,6 +650,8 @@ class Game {
       this.guideDim = damp(this.guideDim || 0, car.mode === 'fly' || car.alt > 30 ? 1 : 0, 2, real);
       this.world.guideDim = this.guideDim;
       this.world.update(simDt, this.camera, car.pos);
+      this.race.frame(real);
+      this.cores.update(real);
       if (this.world.guide.passed >= 0) { this.audio.play('whoosh2', { rate: 1.1 + this.world.guide.passed * 0.06, gain: 0.55 }); this.audio.play('tick', { rate: 0.8 + this.world.guide.passed * 0.1, gain: 0.6 }); }
       this.liftFx = Math.max(0, (this.liftFx || 0) - real * 1.5);
       this.gfx.radial = Math.min(1, this.liftFx);

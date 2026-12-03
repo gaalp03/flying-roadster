@@ -5,6 +5,8 @@ import { ACTIONS, DEFAULT_KEYS, keyLabel } from './input.js';
 import { TIMES, TIME_ORDER } from './world/sky.js';
 import { CHALLENGES, progress, isDone } from './challenges.js';
 import { daily } from './daily.js';
+import { fmtTime } from './race.js';
+import { UPGRADES } from './cores.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -13,7 +15,7 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 export class UI {
   constructor(game) {
     this.game = game;
-    this.screens = ['menu', 'pause', 'garage', 'settings', 'help', 'photo', 'challenges'];
+    this.screens = ['menu', 'pause', 'garage', 'settings', 'help', 'photo', 'challenges', 'races', 'results'];
     this.last = {};
     this.hintTimer = null;
     document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { game.audio.play('click'); game.act(b.dataset.act); }));
@@ -41,6 +43,10 @@ export class UI {
     if (name === 'settings') this.buildSettings();
     if (name === 'photo') this.photoTime();
     if (name === 'challenges') this.buildChallenges();
+    if (name === 'races') this.buildRaces();
+    if (name === 'pause') $('btn-quitrace').classList.toggle('hidden', !(this.game.race && this.game.race.active));
+    const golds = Object.values(save.data.races || {}).filter((r) => r.medal === 'gold').length;
+    if (this.game.race) $('race-count-menu').textContent = `${golds}/${this.game.race.courses.length}`;
     const done = save.data.done.length, sum = `${done}/${CHALLENGES.length}`;
     $('ch-count-menu').textContent = sum; $('ch-count-pause').textContent = sum;
   }
@@ -61,7 +67,11 @@ export class UI {
     const st = save.data.daily || {}, g = daily.goal;
     const dailyCard = `<div class="ch daily${st.done ? ' done' : ''}"><b>Today · ${g.text}</b><em>${st.done ? '✓ DONE' : `+${fmt(1500)}`}</em><p>New goal every day${st.streak ? ` · streak: day ${st.streak}` : ''}</p>
         <div class="bar"><i style="width:${Math.round(((st.prog || 0) / g.n) * 100)}%"></i></div></div>`;
-    $('ch-body').innerHTML = `<div class="ch-list">${dailyCard}${items.join('')}</div>`;
+    const n = (save.data.cores || []).length, total = this.game.cores.total;
+    const ups = UPGRADES.map((u) => `${n >= u.at ? '✓' : `${u.at}`} ${u.name}`).join(' · ');
+    const coreCard = `<div class="ch daily cores"><b>Power cores ${n}/${total}</b><em>${n >= total ? '✓ ALL' : '+250 each'}</em><p>Hidden on rooftops, past ramp lips, under the bridge and in the clouds. Upgrades: ${ups}</p>
+        <div class="bar"><i style="width:${Math.round((n / total) * 100)}%"></i></div></div>`;
+    $('ch-body').innerHTML = `<div class="ch-list">${dailyCard}${coreCard}${items.join('')}</div>`;
   }
 
   loading(p, tip) {
@@ -106,7 +116,7 @@ export class UI {
       $('score-val').textContent = fmt(pts);
       const next = stunts.nextUnlock();
       if (next) {
-        const prev = [...PAINTS].reverse().find((p) => p.cost <= pts);
+        const prev = [...PAINTS].reverse().find((p) => p.cost != null && p.cost <= pts);
         const base = prev ? prev.cost : 0;
         $('next-fill').style.width = `${clamp(((pts - base) / (next.cost - base)) * 100, 0, 100)}%`;
         $('next-label').textContent = `${next.name} · ${fmt(next.cost)}`;
@@ -158,6 +168,63 @@ export class UI {
   cineTitle() { const t = $('cine-title'); t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
   flash() { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
   fade(on) { $('fade').classList.toggle('on', on); }
+
+  // ---------------------------------------------------------------- races
+  raceHud(on, course) {
+    document.body.classList.toggle('racing', on);
+    $('race-hud').classList.toggle('hidden', !on);
+    if (on) { $('rh-name').textContent = course.name; this.last.rt = null; $('rh-split').className = 'rh-split'; }
+  }
+
+  raceTick(s) {
+    const L = this.last, tt = fmtTime(s.t);
+    if (tt !== L.rt) { L.rt = tt; $('rh-time').textContent = tt; }
+    const cp = `GATE ${Math.min(s.cp + 1, s.n)}/${s.n}`;
+    if (cp !== L.rcp) { L.rcp = cp; $('rh-cp').textContent = cp; }
+    const pos = s.count ? '' : s.pos === 1 ? '1ST' : '2ND';
+    if (pos !== L.rpos) { L.rpos = pos; const e = $('rh-pos'); e.textContent = pos ? `${pos} vs ACE` : 'READY'; e.className = s.pos === 1 ? 'p1' : 'p2'; }
+  }
+
+  raceSplit(delta) {
+    const e = $('rh-split');
+    e.textContent = `${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(2)}`;
+    e.className = `rh-split on ${delta <= 0 ? 'ahead' : 'behind'}`;
+    clearTimeout(this.splitT);
+    this.splitT = setTimeout(() => e.classList.remove('on'), 1600);
+  }
+
+  countdown(text) {
+    const e = $('countdown');
+    e.textContent = text;
+    e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+  }
+
+  buildRaces() {
+    const race = this.game.race, races = save.data.races || {};
+    const golds = Object.values(races).filter((r) => r.medal === 'gold').length;
+    $('races-sum').textContent = `${golds} / ${race.courses.length} gold`;
+    const body = $('races-body');
+    body.innerHTML = '';
+    const list = el('div', 'race-list');
+    for (const c of race.courses) {
+      const r = races[c.id] || {};
+      const b = el('button', `race-card ${r.medal || ''}`, `<b>${c.name}</b><span class="medal ${r.medal || ''}"></span><p>${c.desc}</p>
+        <div class="times">${r.t != null ? `Best ${fmtTime(r.t)}` : 'Not raced yet'} · Gold ${fmtTime(c.medals[0].t)} · ${c.gates.length} gates</div>`);
+      b.addEventListener('click', () => { this.game.audio.play('click'); this.game.race.start(c.id); });
+      list.appendChild(b);
+    }
+    body.appendChild(list);
+  }
+
+  buildResults(r) {
+    $('res-title').textContent = r.course.name.toUpperCase();
+    const m = r.medal;
+    $('res-body').innerHTML = `<div class="res-time">${fmtTime(r.t)}</div>
+      <div class="res-medal"><span class="medal ${m || ''}"></span>${m ? `${m} medal` : 'No medal'}</div>
+      <div class="res-lines">${r.lines.join('<br>') || '&nbsp;'}</div>
+      <div class="res-sub">Best ${fmtTime(r.best)} · +${fmt(r.reward)} stunt points${r.medal !== 'gold' ? ` · gold in ${fmtTime(r.course.medals[0].t)}` : ''}</div>`;
+    $('res-next').textContent = `NEXT · ${r.next.name.toUpperCase()}`;
+  }
 
   // ---------------------------------------------------------------- controller / keyboard menu navigation
   padItems(name) {
@@ -246,7 +313,9 @@ export class UI {
       <div>Top speed<b>${Math.round(st.topSpeed * (mph ? 2.23694 : 3.6))} ${mph ? 'mph' : 'km/h'}</b></div>
       <div>Longest air<b>${st.longestAir.toFixed(1)} s</b></div>
       <div>Rings<b>${fmt(st.rings)}</b></div>
-      <div>Landing pads<b>${st.pads.length}/${this.game.world.pads.length}</b></div>`;
+      <div>Landing pads<b>${st.pads.length}/${this.game.world.pads.length}</b></div>
+      <div>Power cores<b>${(d.cores || []).length}/${this.game.cores.total}</b></div>
+      <div>Race golds<b>${Object.values(d.races || {}).filter((r) => r.medal === 'gold').length}/${this.game.race.courses.length}</b></div>`;
   }
 
   buildGarage() {
@@ -266,7 +335,7 @@ export class UI {
     $('g-name').textContent = p.name;
     const st = $('g-state');
     st.classList.toggle('locked', locked);
-    st.textContent = locked ? `Locked · ${fmt(p.cost)} stunt points (${fmt(Math.max(0, p.cost - d.points))} to go)` : p.id === d.paint ? 'Equipped' : 'Unlocked · tap done to equip';
+    st.textContent = locked && p.cores ? `Locked · collect all ${this.game.cores ? this.game.cores.total : 24} power cores (${this.game.cores ? this.game.cores.got : 0} so far)` : locked ? `Locked · ${fmt(p.cost)} stunt points (${fmt(Math.max(0, p.cost - d.points))} to go)` : p.id === d.paint ? 'Equipped' : 'Unlocked · tap done to equip';
     $('g-points').innerHTML = `★ ${fmt(d.points)} stunt points`;
   }
 
@@ -378,6 +447,10 @@ export class UI {
         <li>Left thumb: stick steers, push up for gas, pull down to brake</li>
         <li><b>BOOST / UP</b>, <b>DRIFT / DOWN</b> and <b>FLY</b> buttons on the right</li>
         <li>Drag anywhere else to look around</li></ul></div>
+      <div><h3>Races &amp; cores</h3><ul>
+        <li><b>RACES</b> in the menu, or drive into a <b>gold beacon</b>: fly the gates, beat ACE, win gold</li>
+        <li>Your best run comes back as a <b>ghost</b> · <kbd>R</kbd> / reset puts you back at the last gate</li>
+        <li>24 <b>power cores</b> hide on rooftops, past ramps, under the bridge and in the clouds; every 6 unlock an upgrade</li></ul></div>
       <div><h3>Stunt points</h3><ul>
         <li><b>Rings</b> — fly a whole chain for a bonus</li>
         <li><b>Near misses</b> — thread towers, bridge cables and hangars</li>

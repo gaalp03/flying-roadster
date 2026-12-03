@@ -235,7 +235,7 @@ export class Stunts {
 
   nextUnlock() {
     const d = save.data;
-    return PAINTS.find((p) => !d.unlocked.includes(p.id)) || null;
+    return PAINTS.find((p) => p.cost != null && !d.unlocked.includes(p.id)) || null;
   }
 
   label() { return `${fmt(this.pot)}`; }

@@ -32,6 +32,13 @@ controller buttons as soon as one is used (and back to keys or touch when those 
 Every day there is a login streak bonus (bigger for each day in a row, up to a week) and one rotating **daily goal**
 shown in the main menu and at the top of Challenges.
 
+### Races and power cores
+
+Six time trials (Runway Sprint, Downtown Slalom, Bridge Dash, Coast Run, Summit Climb, Cloud Nine) start from the
+**RACES** menu or by driving into a gold beacon. Fly the gates against the rival ACE, race the ghost of your best run,
+and earn bronze, silver or gold. 24 power cores are hidden around the island; every 6 unlock a thruster upgrade
+(flight speed, climb, boost recharge) and all 24 unlock an exclusive paint.
+
 ### Things to do
 
 - **The launch ramp** — hit it at full speed for the slow-motion take-off (there are more on the mountain summit and the pier).
