@@ -11,6 +11,7 @@ const GOALS = [
   { id: 'flight', text: 'Stay in the air for 90 seconds', n: 90 },
   { id: 'launch', text: 'Take 3 big ramp launches', n: 3 },
   { id: 'drift', text: 'Drift for 10 seconds in total', n: 10 },
+  { id: 'deliver', text: 'Make 3 courier deliveries', n: 3 },
 ];
 export const DAILY_REWARD = 1500;
 

@@ -11,6 +11,7 @@ export const COURSES = [
   { id: 'bridge', name: 'Bridge Dash', desc: 'Skim under the bay bridge, swing round and race back along the deck', vAvg: 46 },
   { id: 'coast', name: 'Coast Run', desc: 'Wave-top sprint along the south coast', chain: 'Coast Skimmer', vAvg: 70 },
   { id: 'summit', name: 'Summit Climb', desc: 'Spiral up the volcano to the crater rim', chain: 'Summit Climb', vAvg: 71 },
+  { id: 'hangar', name: 'Hangar Weave', desc: 'Low and tight between the airfield hangars', chain: 'Hangar Run', vAvg: 32 },
   { id: 'cloud', name: 'Cloud Nine', desc: 'A full lap of the sky circuit, 400 m up', chain: 'Cloud Nine', loop: true, vAvg: 78 },
 ];
 const MEDALS = [['gold', 0.93, 3000], ['silver', 1.06, 1500], ['bronze', 1.3, 700]];
@@ -105,6 +106,12 @@ export class Race {
     return { ...def, gates, start, air, len, curve, curveLen: curve.getLength(), par, medals: MEDALS.map(([m, k, pts]) => ({ m, t: par * k, pts })) };
   }
 
+  // one course a week is featured with double medal rewards
+  featured() {
+    const wk = Math.floor((Date.now() / 86400000 + 3) / 7);
+    return this.courses[(wk * 5 + 2) % this.courses.length];
+  }
+
   record(id) { return ((save.data.races || {})[id]) || null; }
 
   // ---------------------------------------------------------------- visuals
@@ -179,6 +186,7 @@ export class Race {
     if (!c) return;
     const g = this.game, car = g.car;
     this.ensureShadows();
+    if (g.acts) { g.acts.quitAll(); g.acts.hit('race'); }
     this.course = c;
     this.idx = 0;
     this.t = 0;
@@ -304,12 +312,13 @@ export class Race {
     rec.runs = (rec.runs || 0) + 1;
     const medal = c.medals.find((m) => t <= m.t);
     const rank = (m) => (m ? ['bronze', 'silver', 'gold'].indexOf(m) : -1);
-    let reward = 150;
+    const feat = this.featured() === c ? 2 : 1;
+    let reward = 150 * feat;
     const lines = [];
     if (medal && rank(medal.m) > rank(rec.medal)) {
       // pay the difference between the new medal and the best one already earned on this course
       const had = c.medals.find((m) => m.m === rec.medal);
-      reward += medal.pts - (had ? had.pts : 0);
+      reward += (medal.pts - (had ? had.pts : 0)) * feat;
       rec.medal = medal.m;
       lines.push(`New ${medal.m} medal`);
       if (medal.m === 'gold') sdk.happytime();
@@ -327,6 +336,7 @@ export class Race {
     st.golds = Object.values(races).filter((r) => r.medal === 'gold').length;
     const beatRival = t < c.par;
     if (beatRival) lines.push('Beat ACE');
+    if (feat > 1) lines.push('Featured race · 2× rewards');
     g.stunts.award(reward);
     g.stunts.checkGoals();
     save.flush();

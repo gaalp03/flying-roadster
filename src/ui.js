@@ -170,6 +170,28 @@ export class UI {
   fade(on) { $('fade').classList.toggle('on', on); }
 
   // ---------------------------------------------------------------- races
+  // generic activity HUD (courier shifts, stunt zones) reusing the race panel
+  actHud(on, name) {
+    document.body.classList.toggle('racing', on);
+    $('race-hud').classList.toggle('hidden', !on);
+    this.last.rt = this.last.rcp = this.last.rpos = null;
+    if (on) { $('rh-name').textContent = name; $('rh-split').className = 'rh-split'; }
+  }
+
+  actTick(time, left, right, cls) {
+    const L = this.last;
+    if (time !== L.rt) { L.rt = time; $('rh-time').textContent = time; }
+    if (left !== L.rcp) { L.rcp = left; $('rh-cp').textContent = left; }
+    if (right !== L.rpos) { L.rpos = right; const e = $('rh-pos'); e.textContent = right; e.className = cls || ''; }
+  }
+
+  objective(text) {
+    const o = $('objective');
+    if (!text) { o.classList.add('hidden'); return; }
+    if ($('objective-text').textContent !== text) { $('objective-text').textContent = text; o.classList.remove('pop'); void o.offsetWidth; o.classList.add('pop'); }
+    o.classList.remove('hidden');
+  }
+
   raceHud(on, course) {
     document.body.classList.toggle('racing', on);
     $('race-hud').classList.toggle('hidden', !on);
@@ -206,12 +228,18 @@ export class UI {
     const body = $('races-body');
     body.innerHTML = '';
     const list = el('div', 'race-list');
-    for (const c of race.courses) {
+    const feat = race.featured(), st = save.data.stats;
+    const cour = el('button', 'race-card courier', `<b>Courier Shift</b><span class="medal"></span><p>Land on rooftop pads against the clock. Every delivery adds time pressure and a bigger multiplier.</p>
+        <div class="times">Record ${st.courierBest || 0} deliveries · ${st.deliveries || 0} total</div>`);
+    cour.addEventListener('click', () => { this.game.audio.play('click'); this.game.act('courier'); });
+    const ordered = [feat, ...race.courses.filter((c) => c !== feat)];
+    for (const c of ordered) {
       const r = races[c.id] || {};
-      const b = el('button', `race-card ${r.medal || ''}`, `<b>${c.name}</b><span class="medal ${r.medal || ''}"></span><p>${c.desc}</p>
+      const b = el('button', `race-card ${r.medal || ''}${c === feat ? ' featured' : ''}`, `<b>${c.name}${c === feat ? '<span class="feat">Featured · 2×</span>' : ''}</b><span class="medal ${r.medal || ''}"></span><p>${c.desc}</p>
         <div class="times">${r.t != null ? `Best ${fmtTime(r.t)}` : 'Not raced yet'} · Gold ${fmtTime(c.medals[0].t)} · ${c.gates.length} gates</div>`);
       b.addEventListener('click', () => { this.game.audio.play('click'); this.game.race.start(c.id); });
       list.appendChild(b);
+      if (c === feat) list.appendChild(cour);
     }
     body.appendChild(list);
   }
@@ -302,7 +330,8 @@ export class UI {
   menuFoot() {
     const d = save.data;
     const st = d.daily || {};
-    $('menu-foot').innerHTML = `<div class="daily-line">${st.streak > 1 ? `<i>Day ${st.streak} streak</i> ` : ''}${daily.label()}</div>Stunt points <b>${fmt(d.points)}</b> &nbsp;·&nbsp; Paints <b>${d.unlocked.length}/${PAINTS.length}</b>`;
+    const fr = this.game.race ? this.game.race.featured() : null;
+    $('menu-foot').innerHTML = `${fr ? `<div class="daily-line"><i>This week</i> ${fr.name} · 2× race rewards</div>` : ''}<div class="daily-line">${st.streak > 1 ? `<i>Day ${st.streak} streak</i> ` : ''}${daily.label()}</div>Stunt points <b>${fmt(d.points)}</b> &nbsp;·&nbsp; Paints <b>${d.unlocked.length}/${PAINTS.length}</b>`;
   }
 
   pauseStats() {
@@ -450,7 +479,9 @@ export class UI {
       <div><h3>Races &amp; cores</h3><ul>
         <li><b>RACES</b> in the menu, or drive into a <b>gold beacon</b>: fly the gates, beat ACE, win gold</li>
         <li>Your best run comes back as a <b>ghost</b> · <kbd>R</kbd> / reset puts you back at the last gate</li>
-        <li>24 <b>power cores</b> hide on rooftops, past ramps, under the bridge and in the clouds; every 6 unlock an upgrade</li></ul></div>
+        <li>24 <b>power cores</b> hide on rooftops, past ramps, under the bridge and in the clouds; every 6 unlock an upgrade</li>
+        <li><b>Courier shift</b>: drive into the blue beam at the airfield, then land on each glowing rooftop pad before time runs out</li>
+        <li><b>Stunt zones</b> (orange circles): 40 s of double points, earn up to three stars · one <b>featured race</b> a week pays 2×</li></ul></div>
       <div><h3>Stunt points</h3><ul>
         <li><b>Rings</b> — fly a whole chain for a bonus</li>
         <li><b>Near misses</b> — thread towers, bridge cables and hangars</li>

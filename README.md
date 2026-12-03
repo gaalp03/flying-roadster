@@ -34,10 +34,17 @@ shown in the main menu and at the top of Challenges.
 
 ### Races and power cores
 
-Six time trials (Runway Sprint, Downtown Slalom, Bridge Dash, Coast Run, Summit Climb, Cloud Nine) start from the
+Seven time trials (Runway Sprint, Downtown Slalom, Bridge Dash, Coast Run, Summit Climb, Hangar Weave, Cloud Nine) start from the
 **RACES** menu or by driving into a gold beacon. Fly the gates against the rival ACE, race the ghost of your best run,
 and earn bronze, silver or gold. 24 power cores are hidden around the island; every 6 unlock a thruster upgrade
 (flight speed, climb, boost recharge) and all 24 unlock an exclusive paint.
+
+### Courier shifts, stunt zones and the weekly featured race
+
+Drive into the blue beam on the airfield (or pick **Courier Shift** in RACES) to start a delivery shift: land on the
+glowing rooftop pad before the clock runs out, and each delivery raises the multiplier for the next. The orange circles
+are stunt zones: 40 seconds of double points with one to three stars and a record per zone. Each week one race is
+featured with double rewards. New players get a short, non-blocking list of starter goals in the HUD.
 
 ### Things to do
 

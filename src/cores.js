@@ -72,6 +72,7 @@ export class Cores {
     if (d.cores.includes(i)) return;
     d.cores.push(i);
     const n = d.cores.length, p = this.pts[i];
+    if (g.acts) g.acts.hit('core');
     g.audio.play('ring', { rate: 1.5 });
     g.audio.play('bank', { rate: 1.3, gain: 0.7 });
     g.fx.burst('ring', p.x, p.y, p.z, 0, 0, 0, 30);

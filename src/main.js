@@ -20,6 +20,7 @@ import { CHALLENGES } from './challenges.js';
 import { daily, DAILY_REWARD } from './daily.js';
 import { Race } from './race.js';
 import { Cores } from './cores.js';
+import { Activities } from './activities.js';
 import { damp, dampAngle } from './util.js';
 
 // Main-menu presentation: each slide poses the car and the camera.
@@ -94,7 +95,11 @@ class Game {
     this.stunts = new Stunts(this);
     this.race = new Race(this);
     this.cores = new Cores(this);
-    for (const c of CHALLENGES) if (c.id === 'coresAll') { c.n = this.cores.total; c.desc = `Collect all ${c.n} power cores`; }
+    this.acts = new Activities(this);
+    for (const c of CHALLENGES) {
+      if (c.id === 'coresAll') { c.n = this.cores.total; c.desc = `Collect all ${c.n} power cores`; }
+      if (c.id === 'goldAll') c.n = this.race.courses.length;
+    }
     this.minimap = new Minimap(document.getElementById('minimap'), this.world);
     this.minimap.extra = () => ({ markers: this.race.active ? [] : this.race.markers, cores: this.cores.pts.filter((p, i) => !this.cores.has(i)), gate: this.race.active && this.race.course ? this.race.course.gates[this.race.idx].p : null });
     this.input.onTouchMode = (on) => this.ui.touchMode(on);
@@ -165,6 +170,7 @@ class Game {
     this.state = s;
     this.ui.show(s === 'play' ? null : s);
     if (s === 'play') sdk.gameplayStart(); else sdk.gameplayStop();
+    if (this.acts) this.ui.objective(s === 'play' ? this.acts.goalText() : '');
     if (s === 'play') { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); } // keys go to the game, not a leftover focused control
     if (s === 'menu' || s === 'garage') this.inHall = true;
     else if (s === 'play' || s === 'pause' || s === 'photo') this.inHall = false;
@@ -209,6 +215,15 @@ class Game {
       case 'retry': if (this.lastResult) this.race.start(this.lastResult.course.id); break;
       case 'nextrace': if (this.lastResult) this.race.start(this.lastResult.next.id); break;
       case 'freeroam': this.setState('play'); break;
+      case 'courier': {
+        this.race.quit(true);
+        const d = this.acts.depot;
+        this.car.reset(d.x - 30, d.z, Math.PI / 2);
+        this.rig.snap(this.car); this.fx.reset();
+        this.setState('play');
+        this.acts.startCourier();
+        break;
+      }
       case 'photo':
         if (this.state === 'play' || this.state === 'pause') {
           this.endCinematic();
@@ -221,6 +236,7 @@ class Game {
         break;
       case 'menu':
         this.race.quit(true);
+        this.acts.quitAll();
         this.stunts.bank();
         this.car.reset(SPAWN.x, SPAWN.z, SPAWN.yaw);
         this.syncModel(0);
@@ -228,6 +244,7 @@ class Game {
         break;
       case 'respawn':
         this.race.quit(true);
+        this.acts.quitAll();
         this.stunts.fail();
         this.car.reset(SPAWN.x, SPAWN.z, SPAWN.yaw);
         this.rig.snap(this.car); this.fx.reset();
@@ -377,7 +394,7 @@ class Game {
 
   // On-screen prompts follow the device in use (keyboard, touch or controller) and swap live when it changes.
   hintMarkup(kind) {
-    const dev = this.input.device === 'pad' ? 'pad' : this.input.isTouch && this.input.device === 'touch' ? 'touch' : 'kb';
+    const dev = this.input.device === 'pad' ? 'pad' : this.input.isTouch ? 'touch' : 'kb';
     const K = (a) => `<kbd>${keyLabel(save.data.keys[a][0])}</kbd>`;
     const P = (b, c = 't') => `<kbd class="pad ${c}">${b}</kbd>`;
     const S = (...x) => x.map((t) => `<span>${t}</span>`).join('');
@@ -403,6 +420,7 @@ class Game {
   }
 
   onDevice(d) {
+    if (this.acts) this.ui.objective(this.state === 'play' ? this.acts.goalText() : '');
     document.body.classList.toggle('pad', d === 'pad');
     if (d === 'pad' && document.body.classList.contains('touch')) this.ui.touchMode(false);
     if (d === 'touch' && this.input.isTouch) this.ui.touchMode(true);
@@ -417,6 +435,7 @@ class Game {
     this.stunts.onEvent(e);
     switch (e.type) {
       case 'launch':
+        this.acts.hit('ramp');
         car.foldTarget = 1;
         car.launching = true;
         audio.play('fold', { rate: 0.7 });
@@ -463,6 +482,7 @@ class Game {
         fx.burst('dust', p.x, p.y, p.z, car.vel.x, 0, car.vel.z, e.fromFlight ? 10 : clamp(Math.round(e.impact), 6, 20));
         this.rig.addShake(clamp(e.impact / 28, 0.1, 0.7) * shake);
         this.input.rumble(clamp(0.2 + e.impact / 30, 0.2, 0.7), 90);
+        if (e.fromFlight) this.acts.hit('land');
         if (e.fromFlight && !this.hinted.land) {
           this.hinted.land = true;
           this.showHint('land', 6000);
@@ -519,6 +539,7 @@ class Game {
     if (car.events.length) { const list = car.events.splice(0); for (const e of list) this.handle(e); }
     this.stunts.update(H, car);
     this.race.update(H);
+    this.acts.update(H);
   }
 
   // Test hook: advance the simulation without rendering.
@@ -652,6 +673,7 @@ class Game {
       this.world.update(simDt, this.camera, car.pos);
       this.race.frame(real);
       this.cores.update(real);
+      this.acts.frame();
       if (this.world.guide.passed >= 0) { this.audio.play('whoosh2', { rate: 1.1 + this.world.guide.passed * 0.06, gain: 0.55 }); this.audio.play('tick', { rate: 0.8 + this.world.guide.passed * 0.1, gain: 0.6 }); }
       this.liftFx = Math.max(0, (this.liftFx || 0) - real * 1.5);
       this.gfx.radial = Math.min(1, this.liftFx);

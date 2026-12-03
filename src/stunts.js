@@ -33,7 +33,8 @@ export class Stunts {
 
   bank() {
     if (this.pot <= 0) return;
-    const gain = this.pot * this.mult, d = save.data;
+    const base = this.pot * this.mult, d = save.data;
+    const gain = base * (this.game.acts ? this.game.acts.zoneBank(base) : 1); // stunt zones pay double
     const best = gain > d.stats.bestCombo && d.stats.bestCombo >= 500;
     if (gain > d.stats.bestCombo) d.stats.bestCombo = gain;
     this.game.ui.banked(gain, this.mult);
@@ -219,6 +220,7 @@ export class Stunts {
       c.t = this.time;
       this.chain.set(r.chain, c);
       save.data.stats.rings++;
+      if (this.game.acts) this.game.acts.hit('ring');
       this.daily('rings', 1);
       this.game.input.rumble(0.18, 60);
       this.add(`${ch.name} ${c.n}/${ch.count}`, 100 + 40 * (c.n - 1), true);

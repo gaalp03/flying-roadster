@@ -22,7 +22,9 @@ export const CHALLENGES = [
   { id: 'combo', name: 'Showtime', desc: 'Bank a single 5,000 point combo', n: 5000, v: (s) => s.bestCombo, reward: 1500 },
   { id: 'race1', name: 'Green Flag', desc: 'Finish any race', n: 1, v: (s) => s.races || 0, reward: 500 },
   { id: 'gold3', name: 'Podium Regular', desc: 'Win 3 gold medals', n: 3, v: (s) => s.golds || 0, reward: 2500 },
-  { id: 'goldAll', name: 'Ace of the Island', desc: 'Win gold on every race', n: 6, v: (s) => s.golds || 0, reward: 6000 },
+  { id: 'goldAll', name: 'Ace of the Island', desc: 'Win gold on every race', n: 7, v: (s) => s.golds || 0, reward: 6000 },
+  { id: 'courier5', name: 'Rush Hour', desc: 'Make 5 deliveries in one courier shift', n: 5, v: (s) => s.courierBest || 0, reward: 2000 },
+  { id: 'zone3', name: 'Showboat', desc: 'Earn three stars in a stunt zone', n: 1, v: (s) => s.zone3 || 0, reward: 2000 },
   { id: 'cores12', name: 'Scavenger', desc: 'Collect 12 power cores', n: 12, v: (s, d) => (d.cores || []).length, reward: 1500 },
   { id: 'coresAll', name: 'Core Hunter', desc: 'Collect every power core', n: 24, v: (s, d) => (d.cores || []).length, reward: 4000 },
 ];
