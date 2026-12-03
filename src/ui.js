@@ -4,6 +4,7 @@ import { save } from './save.js';
 import { ACTIONS, DEFAULT_KEYS, keyLabel } from './input.js';
 import { TIMES, TIME_ORDER } from './world/sky.js';
 import { CHALLENGES, progress, isDone } from './challenges.js';
+import { daily } from './daily.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -27,7 +28,10 @@ export class UI {
   }
 
   show(name) {
+    this.current = name;
+    document.body.classList.toggle('in-play', name === null);
     for (const s of this.screens) $(s).classList.toggle('hidden', s !== name);
+    if (name && this.game.input && this.game.input.device === 'pad') setTimeout(() => this.padFocusDefault(name), 0);
     $('hud').classList.toggle('hidden', name !== null);
     document.body.classList.remove('photo-clean');
     $('p-hide').textContent = 'HIDE UI';
@@ -54,7 +58,10 @@ export class UI {
       return `<div class="ch${ok ? ' done' : ''}"><b>${c.name}</b><em>${ok ? '✓ DONE' : `+${fmt(c.reward)}`}</em><p>${desc}</p>
         <div class="bar"><i style="width:${Math.round((p / c.n) * 100)}%"></i></div>${ok || c.n === 1 ? '' : `<span class="num">${val(c, p)} / ${val(c, c.n)}</span>`}</div>`;
     });
-    $('ch-body').innerHTML = `<div class="ch-list">${items.join('')}</div>`;
+    const st = save.data.daily || {}, g = daily.goal;
+    const dailyCard = `<div class="ch daily${st.done ? ' done' : ''}"><b>Today · ${g.text}</b><em>${st.done ? '✓ DONE' : `+${fmt(1500)}`}</em><p>New goal every day${st.streak ? ` · streak: day ${st.streak}` : ''}</p>
+        <div class="bar"><i style="width:${Math.round(((st.prog || 0) / g.n) * 100)}%"></i></div></div>`;
+    $('ch-body').innerHTML = `<div class="ch-list">${dailyCard}${items.join('')}</div>`;
   }
 
   loading(p, tip) {
@@ -152,6 +159,63 @@ export class UI {
   flash() { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
   fade(on) { $('fade').classList.toggle('on', on); }
 
+  // ---------------------------------------------------------------- controller / keyboard menu navigation
+  padItems(name) {
+    const root = $(name);
+    if (!root) return [];
+    return [...root.querySelectorAll('button, input[type=range]')].filter((e) => e.offsetParent !== null && !e.disabled);
+  }
+
+  padFocus(el) {
+    document.querySelectorAll('.pad-focus').forEach((e) => e.classList.remove('pad-focus'));
+    this.navEl = el;
+    if (!el) return;
+    el.classList.add('pad-focus');
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  padFocusDefault(name) {
+    if (this.current !== name) return;
+    const items = this.padItems(name);
+    if (!items.length) return;
+    if (items.includes(document.activeElement)) return this.padFocus(document.activeElement);
+    if (items.includes(this.navEl)) return this.padFocus(this.navEl);
+    this.padFocus(items.find((e) => e.classList.contains('primary') || e.classList.contains('on')) || items[0]);
+  }
+
+  // nav: { up, down, left, right, ok, back } edges
+  navigate(name, nav) {
+    if (nav.back) {
+      if (name === 'pause') this.game.act('resume');
+      else if (name !== 'menu') { this.game.audio.play('click'); this.game.act('back'); }
+      return;
+    }
+    const items = this.padItems(name);
+    if (!items.length) return;
+    const cur = items.includes(document.activeElement) ? document.activeElement : items.includes(this.navEl) ? this.navEl : null;
+    if (!cur) { this.padFocusDefault(name); return; }
+    if (nav.ok) { if (cur.tagName === 'BUTTON') cur.click(); return; }
+    if ((nav.left || nav.right) && cur.type === 'range') {
+      const step = (+cur.max - +cur.min) / 20;
+      cur.value = clamp(+cur.value + (nav.right ? step : -step), +cur.min, +cur.max);
+      cur.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    const dx = nav.left ? -1 : nav.right ? 1 : 0, dy = nav.up ? -1 : nav.down ? 1 : 0;
+    const r0 = cur.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+    let best = null, bestScore = Infinity;
+    for (const e of items) {
+      if (e === cur) continue;
+      const r = e.getBoundingClientRect(), ex = r.left + r.width / 2 - cx, ey = r.top + r.height / 2 - cy;
+      const along = ex * dx + ey * dy, across = Math.abs(ex * dy) + Math.abs(ey * dx);
+      if (along <= 4) continue;
+      const score = along + across * 2.2;
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    if (best) { this.padFocus(best); this.game.audio.play('tick', { gain: 0.35, rate: 1.4 }); }
+  }
+
   touchMode(on) {
     document.body.classList.toggle('touch', on);
     $('touch').classList.toggle('hidden', !on);
@@ -170,7 +234,8 @@ export class UI {
   // ---------------------------------------------------------------- menus
   menuFoot() {
     const d = save.data;
-    $('menu-foot').innerHTML = `Stunt points <b>${fmt(d.points)}</b> &nbsp;·&nbsp; Paints <b>${d.unlocked.length}/${PAINTS.length}</b>`;
+    const st = d.daily || {};
+    $('menu-foot').innerHTML = `<div class="daily-line">${st.streak > 1 ? `<i>Day ${st.streak} streak</i> ` : ''}${daily.label()}</div>Stunt points <b>${fmt(d.points)}</b> &nbsp;·&nbsp; Paints <b>${d.unlocked.length}/${PAINTS.length}</b>`;
   }
 
   pauseStats() {
@@ -304,6 +369,11 @@ export class UI {
         <li>Hold <kbd>Shift</kbd> near the ground to drop the wheels and land</li>
         <li>No landing on water: the car hovers — <kbd>W</kbd> to drive it to the shore, where it touches down by itself</li>
         <li><kbd>Q</kbd>/<kbd>E</kbd> barrel roll · <kbd>F</kbd> cut thrusters</li></ul></div>
+      <div><h3>Controller</h3><ul>
+        <li><kbd class="pad t">RT</kbd> gas · <kbd class="pad t">LT</kbd> brake · left stick steers</li>
+        <li><kbd class="pad a">A</kbd> boost / climb · <kbd class="pad b">B</kbd> drift / descend</li>
+        <li><kbd class="pad x">X</kbd> flight on/off · <kbd class="pad t">LB</kbd><kbd class="pad t">RB</kbd> barrel roll · <kbd class="pad y">Y</kbd> look back</li>
+        <li>Right stick camera · <kbd class="pad t">☰</kbd> pause · <kbd class="pad t">⧉</kbd> photo · menus: D-pad + <kbd class="pad a">A</kbd> / <kbd class="pad b">B</kbd></li></ul></div>
       <div><h3>Touch</h3><ul>
         <li>Left thumb: stick steers, push up for gas, pull down to brake</li>
         <li><b>BOOST / UP</b>, <b>DRIFT / DOWN</b> and <b>FLY</b> buttons on the right</li>

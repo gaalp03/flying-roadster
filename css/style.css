@@ -304,3 +304,24 @@ body.muted #btn-mute { background: rgba(226, 32, 44, 0.75); }
 body.platform-muted #btn-mute { opacity: 0.55; cursor: not-allowed; }
 .set-note { margin: -2px 0 8px; font-size: 12px; color: var(--dim); letter-spacing: 0.04em; }
 .set-row.locked { opacity: 0.45; pointer-events: none; }
+
+/* controller prompts and menu focus */
+kbd.pad { display: inline-grid; place-items: center; min-width: 1.7em; height: 1.7em; padding: 0 0.35em; margin: 0 0.15em; border-radius: 999px; border: 0; background: #1b1d23; color: #fff; font: 700 0.8em/1 var(--display); letter-spacing: 0.02em; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45); vertical-align: middle; }
+kbd.pad.a { background: #2c9b4f; } kbd.pad.b { background: #c8352c; } kbd.pad.x { background: #2b6fd1; } kbd.pad.y { background: #d6a321; color: #1a1a1a; }
+kbd.pad.t { border-radius: 6px; background: #2a2d35; }
+body.pad .pad-focus { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 7px rgba(70, 215, 255, 0.35); }
+#pad-legend { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; display: none; gap: 14px; font: 600 13px/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); z-index: 30; pointer-events: none; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+#pad-legend span { display: inline-flex; align-items: center; gap: 4px; }
+body.pad:not(.in-play) #pad-legend { display: flex; }
+body.pad.in-play #pad-legend { display: none; }
+
+/* daily goal */
+.daily-line { margin-bottom: 8px; color: var(--cream); letter-spacing: 0.1em; }
+.daily-line i { font-style: normal; color: #ff8a4a; margin-right: 6px; }
+.ch.daily { grid-column: 1 / -1; border-left-color: #ff8a4a; background: rgba(255, 138, 74, 0.08); }
+.ch.daily.done { border-left-color: var(--red); }
+/* keep start/flight prompts clear of the toast stack */
+body:not(.touch) #hint { top: auto; bottom: calc(var(--pad) + var(--sb) + 28px); }
+#hint kbd.pad { background: #1b1d23; color: #fff; border-radius: 999px; padding: 0 0.4em; margin-right: 6px; }
+#hint kbd.pad.a { background: #2c9b4f; } #hint kbd.pad.b { background: #c8352c; } #hint kbd.pad.x { background: #2b6fd1; } #hint kbd.pad.y { background: #d6a321; color: #1a1a1a; }
+#hint kbd.pad.t { border-radius: 6px; background: #2a2d35; }

@@ -2,6 +2,7 @@ import { fmt } from './util.js';
 import { PAINTS } from './car/model.js';
 import { save } from './save.js';
 import { checkChallenges } from './challenges.js';
+import { daily } from './daily.js';
 
 const TAU = Math.PI * 2;
 
@@ -33,8 +34,11 @@ export class Stunts {
   bank() {
     if (this.pot <= 0) return;
     const gain = this.pot * this.mult, d = save.data;
+    const best = gain > d.stats.bestCombo && d.stats.bestCombo >= 500;
     if (gain > d.stats.bestCombo) d.stats.bestCombo = gain;
     this.game.ui.banked(gain, this.mult);
+    if (best) setTimeout(() => this.game.ui.toast('New best combo', 'big', `${fmt(gain)} points`, 2400), 700);
+    this.daily('combo', gain);
     this.game.audio.play(gain >= 2000 ? 'bankBig' : 'bank');
     this.pot = 0; this.mult = 1; this.lines = []; this.timer = 0;
     this.game.ui.combo(this, false);
@@ -53,6 +57,10 @@ export class Stunts {
       }
     }
     save.touch();
+  }
+
+  daily(id, amount) {
+    if (daily.track(id, amount)) this.game.onDailyDone();
   }
 
   checkGoals() {
@@ -86,12 +94,14 @@ export class Stunts {
       case 'launch':
         this.add('Lift-off', 250);
         st.launches++;
+        this.daily('launch', 1);
         break;
       case 'barrel':
         this.add('Barrel roll', 120);
         break;
       case 'near':
         st.near++;
+        this.daily('near', 1);
         if (e.gap < 1.1) this.add('Paint-thin miss', 160);
         else this.add('Near miss', 80);
         break;
@@ -108,6 +118,7 @@ export class Stunts {
           if (pad) {
             const first = !st.pads.includes(pad.name);
             if (first) st.pads.push(pad.name);
+            this.daily('pads', 1);
             this.add(`Bullseye · ${pad.name}`, (first ? 900 : 350) * (pad.bonus || 1));
             this.game.fx.burst('confetti', e.x, e.y, e.z, 0, 0, 0, 26);
           } else if (this.time - this.lastTouchdown > 12 && e.airTime > 3) {
@@ -118,11 +129,13 @@ export class Stunts {
         }
         const r = this.rot;
         const flips = Math.floor((Math.abs(r.x) + 0.9) / TAU), spins = Math.floor((Math.abs(r.y) + 0.9) / TAU), rolls = Math.floor((Math.abs(r.z) + 0.9) / TAU);
+        if (e.airTime > st.longestAir && st.longestAir >= 2 && e.airTime > 2.5) this.game.ui.toast('New best air time', 'big', `${e.airTime.toFixed(1)} s`, 2200);
         if (e.airTime > st.longestAir) st.longestAir = e.airTime;
         if (!e.clean && (flips || spins || rolls)) { this.game.ui.toast('Sketchy landing', 'bad'); r.x = r.y = r.z = 0; break; }
         if (e.airTime > 0.75) this.add(`Air time ${e.airTime.toFixed(1)}s`, e.airTime * 70, true);
         const n = (k) => (k > 1 ? ['', '', 'Double ', 'Triple ', 'Quad '][Math.min(k, 4)] : '');
         st.flips += flips; st.spins += spins; st.rolls += rolls;
+        if (flips + spins + rolls) this.daily('tricks', flips + spins + rolls);
         if (flips) this.add(n(flips) + (r.x > 0 ? 'Front flip' : 'Backflip'), 320 * flips * (flips > 1 ? 1.3 : 1));
         if (spins) this.add(`${spins * 360} Spin`, 220 * spins);
         if (rolls) this.add(n(rolls) + 'Barrel roll', 260 * rolls);
@@ -148,6 +161,7 @@ export class Stunts {
     const st = save.data.stats;
     if (car.speed > st.topSpeed) st.topSpeed = car.speed;
     if (car.alt > st.maxAlt && car.mode === 'fly') st.maxAlt = car.alt;
+    if (car.mode === 'fly') { this.flyAcc = (this.flyAcc || 0) + dt; if (this.flyAcc >= 1) { this.daily('flight', this.flyAcc); this.flyAcc = 0; } }
     this.goalT = (this.goalT || 0) + dt;
     if (this.goalT > 0.5) { this.goalT = 0; this.checkGoals(); }
 
@@ -162,6 +176,7 @@ export class Stunts {
       D.gap += dt;
       if (D.gap > 0.35) {
         if (D.t > st.driftBest) st.driftBest = D.t;
+        if (D.t > 0.9) this.daily('drift', D.t);
         if (D.t > 0.9) this.add(`Drift ${D.t.toFixed(1)}s`, D.pts);
         D.t = D.pts = 0;
       }
@@ -204,6 +219,8 @@ export class Stunts {
       c.t = this.time;
       this.chain.set(r.chain, c);
       save.data.stats.rings++;
+      this.daily('rings', 1);
+      this.game.input.rumble(0.18, 60);
       this.add(`${ch.name} ${c.n}/${ch.count}`, 100 + 40 * (c.n - 1), true);
       this.game.audio.play('ring', { rate: 1 + (c.n - 1) * 0.085 });
       this.game.fx.burst('ring', r.pos.x, r.pos.y, r.pos.z, car.vel.x * 0.3, car.vel.y * 0.3, car.vel.z * 0.3, 22);

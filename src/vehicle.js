@@ -391,7 +391,7 @@ export class Vehicle {
     const list = W.colliders.near(p.x, p.z);
     const bottom = p.y + 0.12, topY = p.y + BODY_H, sp = this.speed;
     const stamp = (this.stamp = (this.stamp || 0) + 1);
-    let under = false;
+    let under = false, contact = false, cnx = 0, cnz = 0;
     if (list) {
       for (let pass = 0; pass < 2; pass++) {
         const ox = (pass ? -1 : 1) * BODY_OFF * sy, oz = (pass ? -1 : 1) * BODY_OFF * cy;
@@ -435,11 +435,13 @@ export class Vehicle {
           const wx = nx * b.c + nz * b.s, wz = -nx * b.s + nz * b.c;
           p.x += wx * depth; p.z += wz * depth;
           const vn = this.vel.x * wx + this.vel.z * wz;
+          contact = true; cnx += wx; cnz += wz;
           if (vn < 0) {
             const rest = this.mode === 'fly' ? 1.4 : 1.22;
             this.vel.x -= wx * vn * rest; this.vel.z -= wz * vn * rest;
-            const fr = 1 - Math.min(0.3, -vn * 0.012);
-            this.vel.x *= fr; this.vel.z *= fr;
+            // Coulomb friction on the sliding (tangential) part only, so the car keeps gliding along the wall
+            const tx = -wz, tz = wx, vt = this.vel.x * tx + this.vel.z * tz, loss = Math.min(Math.abs(vt), -vn * 0.22) * Math.sign(vt);
+            this.vel.x -= tx * loss; this.vel.z -= tz * loss;
             if (-vn > 3.5 && this.time - this.hitT > 0.25) {
               this.hitT = this.time;
               this.emit(-vn > 9 ? 'crash' : 'scrape', { impact: -vn, x: p.x + ox - wx, y: p.y + 0.5, z: p.z + oz - wz });
@@ -449,13 +451,29 @@ export class Vehicle {
           const fn = sy * wx + cy * wz;
           if (fn < -0.05 && this.mode !== 'air') {
             let tx = sy - wx * fn, tz = cy - wz * fn;
-            if (Math.hypot(tx, tz) < 0.25) { tx = -wz; tz = wx; }
-            this.yaw = dampAngle(this.yaw, Math.atan2(tx, tz), this.mode === 'fly' ? 8 : 5, dt);
+            if (Math.hypot(tx, tz) < 0.25) {
+              // head-on: pick a side (steering, then the way the car is already sliding, then the last choice)
+              const side = Math.abs(this.steer) > 0.1 ? Math.sign(this.steer) : Math.abs(this.vel.x * -wz + this.vel.z * wx) > 0.3 ? Math.sign(this.vel.x * -wz + this.vel.z * wx) : this.slideSide || 1;
+              this.slideSide = side;
+              tx = -wz * side; tz = wx * side;
+            }
+            this.yaw = dampAngle(this.yaw, Math.atan2(tx, tz), this.mode === 'fly' ? 8 : sp < 8 ? 9 : 5, dt);
           }
           const idx = this.near.findIndex((e) => e.box === b);
           if (idx >= 0) this.near.splice(idx, 1);
         }
       }
+    }
+    // never stick: if the car is pressing on a wall but hardly moving, nudge it off and along the wall
+    const moved = Math.hypot(p.x - this.prev.x, p.z - this.prev.z) / dt;
+    if (contact && this.mode !== 'air' && moved < 2.5 && (Math.abs(this.lastThrottle || 0) > 0.05 || this.mode === 'fly')) this.stuckT = (this.stuckT || 0) + dt;
+    else this.stuckT = Math.max(0, (this.stuckT || 0) - dt * 2);
+    if (this.stuckT > 0.3 && contact) {
+      const l = Math.hypot(cnx, cnz) || 1, nx = cnx / l, nz = cnz / l, side = this.slideSide || 1;
+      p.x += nx * 0.25; p.z += nz * 0.25;
+      this.vel.x = nx * 3 - nz * side * 5; this.vel.z = nz * 3 + nx * side * 5;
+      this.yaw = Math.atan2(-nz * side + nx * 0.5, nx * side + nz * 0.5);
+      this.stuckT = 0;
     }
     // near misses are confirmed once the car has cleared the obstacle untouched
     for (let i = this.near.length - 1; i >= 0; i--) {

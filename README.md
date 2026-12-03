@@ -16,16 +16,21 @@ the island and a pile of stunt points.
 | --- | --- | --- | --- |
 | Drive | `W` `A` `S` `D` / arrows | left stick: steer, push up for gas, pull down to brake | left stick, RT / LT |
 | Boost (ground) · Climb (flight) | `Space` | **BOOST / UP** | A |
-| Drift (ground) · Descend and land (flight) | `Shift` | **DRIFT / DOWN** | B / X |
-| Take off anywhere · cut thrusters | `F` | **FLY** | Y |
+| Drift (ground) · Descend and land (flight) | `Shift` | **DRIFT / DOWN** | B |
+| Take off anywhere · cut thrusters | `F` | **FLY** | X |
 | Flips and spins off a ramp | `W`/`S` flip, `A`/`D` spin, `Q`/`E` roll | stick | stick, bumpers |
 | Start flying in mid-air | `Space` | **BOOST** | A |
 | Barrel roll in flight | `Q` / `E` | **ROLL** | bumpers |
 | Look around · zoom | drag the mouse · wheel | drag on the right side | right stick |
-| Look back · reset car | `C` · `R` | | Back |
-| Photo mode · pause | `P` · `Esc` | camera and pause buttons | Start |
+| Look back · reset car | `C` · `R` | | Y · L3 |
+| Photo mode · pause | `P` · `Esc` | camera and pause buttons | View · Start |
+| Menus | arrows + `Enter`, `Esc` back | tap | D-pad / stick + A, B back |
 
-Keys can be remapped in **Settings**.
+Keys can be remapped in **Settings**. Controllers are detected automatically and the on-screen prompts switch to
+controller buttons as soon as one is used (and back to keys or touch when those are used). Rumble on supported pads.
+
+Every day there is a login streak bonus (bigger for each day in a row, up to a week) and one rotating **daily goal**
+shown in the main menu and at the top of Challenges.
 
 ### Things to do
 

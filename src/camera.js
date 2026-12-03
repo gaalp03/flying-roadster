@@ -97,8 +97,9 @@ export class CameraRig {
     // keep the camera out of the ground and out of buildings
     for (let k = 0; k < 5; k++) {
       this.world.ground(_p.x, _p.y + 400, _p.z, _g);
-      if (_p.y >= _g.h + 0.9) break;
-      if (k === 4 || _g.h - _p.y < 3) { _p.y = _g.h + 0.9; break; }
+      const gh = _g.water ? Math.max(_g.h, 0) : _g.h; // never dip under the sea surface
+      if (_p.y >= gh + 0.9) break;
+      if (k === 4 || gh - _p.y < 3) { _p.y = gh + 0.9; break; }
       _p.lerp(this.focus, 0.3);
     }
     const ahead = 2 + speed * 0.035;
@@ -121,7 +122,7 @@ export class CameraRig {
       c.y = damp(c.y, car.pos.y + lerp(1.4, 1.8, k), 6, rdt);
       const px = car.pos.x + fx * along + sx * wide, pz = car.pos.z + fz * along + sz * wide;
       this.world.ground(px, c.y + 50, pz, _g);
-      const py = Math.max(c.y, _g.h + 1.2);
+      const py = Math.max(c.y, Math.max(_g.h, 0) + 1.2);
       const track = _t.copy(car.pos); track.y += 0.55;
       _p.set(lerp(px, _p.x, out), lerp(py, _p.y, out), lerp(pz, _p.z, out));
       _l.lerpVectors(track, _l, out);

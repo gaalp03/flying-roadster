@@ -17,6 +17,7 @@ import { Minimap } from './minimap.js';
 import { UI } from './ui.js';
 import { buildShowroom, STAGE_TOP } from './world/showroom.js';
 import { CHALLENGES } from './challenges.js';
+import { daily, DAILY_REWARD } from './daily.js';
 import { damp, dampAngle } from './util.js';
 
 // Main-menu presentation: each slide poses the car and the camera.
@@ -61,6 +62,7 @@ class Game {
     await sdk.init();
     sdk.loadingStart();
     save.load();
+    this.dailyBonus = daily.start();
     this.ui.buildHelp();
     try { await Promise.race([document.fonts.load('italic 700 40px "Barlow Condensed"'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* fonts are optional */ }
     this.ui.loading(0.2, 'Raising the island…');
@@ -88,6 +90,7 @@ class Game {
     this.stunts = new Stunts(this);
     this.minimap = new Minimap(document.getElementById('minimap'), this.world);
     this.input.onTouchMode = (on) => this.ui.touchMode(on);
+    this.input.onDevice = (d) => this.onDevice(d);
     this.input.onJoy = (o, dx, dy, a) => this.ui.joy(o, dx, dy, a);
     this.input.bindButton(document.getElementById('t-boost'), 'boost');
     this.input.bindButton(document.getElementById('t-shift'), 'shift');
@@ -110,7 +113,12 @@ class Game {
     this.rig.snap(this.car);
     this.rig.update(1 / 60, this.car, null, {});
     this.world.update(0, this.camera, this.car.pos);
-    try { if (this.gfx.renderer.compileAsync) await this.gfx.renderer.compileAsync(this.scene, this.camera); else this.gfx.renderer.compile(this.scene, this.camera); } catch (e) { /* not fatal */ }
+    try {
+      const r = this.gfx.renderer;
+      // compileAsync only helps (and only stays quiet) where parallel shader compilation exists
+      if (r.compileAsync && r.extensions.has('KHR_parallel_shader_compile')) await r.compileAsync(this.scene, this.camera);
+      else r.compile(this.scene, this.camera);
+    } catch (e) { /* not fatal */ }
     this.gfx.render();
     await nextFrame();
     this.gfx.render();
@@ -180,6 +188,7 @@ class Game {
         this.rig.snap(this.car); this.fx.reset();
         this.setState('play');
         this.firstHints();
+        this.payDailyBonus();
         break;
       case 'resume': this.setState('play'); break;
       case 'pause': if (this.state === 'play') { this.endCinematic(); this.setState('pause'); } break;
@@ -264,7 +273,33 @@ class Game {
 
   previewPaint(id) { this.setPaint(id); }
 
+  saveData() { return save.data; }
+  dailyStart() { return daily.start(); }
+
+  // first drive of the day: streak bonus (grows for 7 days in a row)
+  payDailyBonus() {
+    if (!this.dailyBonus) return;
+    const bonus = this.dailyBonus, streak = daily.state.streak;
+    this.dailyBonus = 0;
+    daily.markPaid();
+    setTimeout(() => {
+      this.ui.toast(streak > 1 ? `Day ${streak} streak` : 'Welcome back', 'big', `Daily bonus +${bonus.toLocaleString('en-US')} · ${daily.goal.text}`, 4200);
+      this.audio.play('bankBig');
+      this.input.rumble(0.5, 220);
+      this.stunts.award(bonus);
+    }, 1400);
+  }
+
+  onDailyDone() {
+    this.ui.toast('Daily goal complete', 'big', `+${DAILY_REWARD.toLocaleString('en-US')} · new goal tomorrow`, 3600);
+    this.audio.play('unlock', { rate: 1.06 });
+    this.input.rumble(0.6, 260);
+    this.fx.burst('confetti', this.car.pos.x, this.car.pos.y, this.car.pos.z, 0, 0, 0, 34);
+    this.stunts.award(DAILY_REWARD);
+  }
+
   onUnlock(p) {
+    this.input.rumble(0.6, 220);
     this.ui.toast(`New paint · ${p.name}`, 'big', 'Open the garage to equip it', 3600);
     this.audio.play('unlock');
     this.fx.burst('confetti', this.car.pos.x, this.car.pos.y, this.car.pos.z, 0, 0, 0, 40);
@@ -316,9 +351,43 @@ class Game {
   firstHints() {
     if (this.hinted.start) return;
     this.hinted.start = true;
-    const k = (a) => keyLabel(save.data.keys[a][0]);
-    if (this.input.isTouch) this.ui.hint('<span>Push the stick <b>up</b> for gas</span><span><b>BOOST</b> down the runway</span><span>Hit the <b>ramp</b></span>', 9000);
-    else this.ui.hint(`<span><kbd>${k('forward')}</kbd>Accelerate</span><span><kbd>${k('left')}</kbd><kbd>${k('right')}</kbd>Steer</span><span><kbd>${k('boost')}</kbd>Boost</span><span><b>Hit the ramp at full speed</b></span>`, 10000);
+    this.showHint('start', 10000);
+  }
+
+  // On-screen prompts follow the device in use (keyboard, touch or controller) and swap live when it changes.
+  hintMarkup(kind) {
+    const dev = this.input.device === 'pad' ? 'pad' : this.input.isTouch && this.input.device === 'touch' ? 'touch' : 'kb';
+    const K = (a) => `<kbd>${keyLabel(save.data.keys[a][0])}</kbd>`;
+    const P = (b, c = 't') => `<kbd class="pad ${c}">${b}</kbd>`;
+    const S = (...x) => x.map((t) => `<span>${t}</span>`).join('');
+    const H = {
+      start: { kb: S(`${K('forward')}Accelerate`, `${K('left')}${K('right')}Steer`, `${K('boost')}Boost`, '<b>Hit the ramp at full speed</b>'),
+        pad: S(`${P('RT')}Accelerate`, `${P('LS')}Steer`, `${P('A', 'a')}Boost`, '<b>Hit the ramp at full speed</b>'),
+        touch: S('Push the stick <b>up</b> for gas', '<b>BOOST</b> down the runway', 'Hit the <b>ramp</b>') },
+      fly: { kb: S(`${K('boost')}Climb`, `${K('shift')}Descend &amp; land`, `${K('rollL')}${K('rollR')}Roll`, 'Fly through the <b>rings</b>'),
+        pad: S(`${P('A', 'a')}Climb`, `${P('B', 'b')}Descend &amp; land`, `${P('LB')}${P('RB')}Roll`, 'Fly through the <b>rings</b>'),
+        touch: S('<b>UP</b> climb', '<b>DOWN</b> descend &amp; land', 'Fly through the <b>rings</b>') },
+      land: { kb: S(`${K('fly')}Take off again anywhere`), pad: S(`${P('X', 'x')}Take off again anywhere`), touch: S('Tap <b>FLY</b> to take off anywhere') },
+      water: { kb: S('<b>Water hover</b> — no landing on water', `${K('forward')}Drive to the shore`, `${K('boost')}Climb`),
+        pad: S('<b>Water hover</b> — no landing on water', `${P('RT')}Drive to the shore`, `${P('A', 'a')}Climb`),
+        touch: S('<b>Water hover</b> — no landing on water', 'Stick <b>up</b> to drive to the shore', '<b>UP</b> to climb') },
+    };
+    return (H[kind] || {})[dev] || '';
+  }
+
+  showHint(kind, ms = 7000) {
+    this.hintKind = kind;
+    this.hintUntil = performance.now() + ms;
+    this.ui.hint(this.hintMarkup(kind), ms);
+  }
+
+  onDevice(d) {
+    document.body.classList.toggle('pad', d === 'pad');
+    if (d === 'pad' && document.body.classList.contains('touch')) this.ui.touchMode(false);
+    if (d === 'touch' && this.input.isTouch) this.ui.touchMode(true);
+    const left = (this.hintUntil || 0) - performance.now();
+    if (this.hintKind && left > 300 && this.state === 'play') this.ui.hint(this.hintMarkup(this.hintKind), left);
+    if (d === 'pad' && this.state !== 'play' && this.state !== 'loading') this.ui.padFocusDefault(this.state);
   }
 
   // ------------------------------------------------------------------ events from the vehicle
@@ -351,11 +420,9 @@ class Game {
         if (e.wasGround) fx.burst('dust', p.x, p.y, p.z, 0, 0, 0, 14);
         if (!this.hinted.fly) {
           this.hinted.fly = true;
-          const k = (a) => keyLabel(save.data.keys[a][0]);
           setTimeout(() => {
             if (this.state !== 'play') return;
-            if (this.input.isTouch) this.ui.hint('<span><b>UP</b> climb</span><span><b>DOWN</b> descend &amp; land</span><span>Fly through the <b>rings</b></span>', 9000);
-            else this.ui.hint(`<span><kbd>${k('boost')}</kbd>Climb</span><span><kbd>${k('shift')}</kbd>Descend &amp; land</span><span><kbd>${k('rollL')}</kbd><kbd>${k('rollR')}</kbd>Roll</span><span>Fly through the <b>rings</b></span>`, 9000);
+            this.showHint('fly', 9000);
           }, e.fromRamp ? 2600 : 600);
         }
         break;
@@ -366,9 +433,7 @@ class Game {
         const now = this.playTime;
         if (now - (this.waterHint || -99) < 8) break;
         this.waterHint = now;
-        const k = (a) => keyLabel(save.data.keys[a][0]);
-        if (this.input.isTouch) this.ui.hint('<span><b>Water hover</b> — no landing on water</span><span>Stick <b>up</b> to drive to the shore</span><span><b>UP</b> to climb</span>', 6000);
-        else this.ui.hint(`<span><b>Water hover</b> — no landing on water</span><span><kbd>${k('forward')}</kbd>Drive to the shore</span><span><kbd>${k('boost')}</kbd>Climb</span>`, 6000);
+        this.showHint('water', 6000);
         break;
       }
       case 'land':
@@ -376,10 +441,10 @@ class Game {
         if (e.fromFlight) audio.play('unfold', { gain: 0.6 });
         fx.burst('dust', p.x, p.y, p.z, car.vel.x, 0, car.vel.z, e.fromFlight ? 10 : clamp(Math.round(e.impact), 6, 20));
         this.rig.addShake(clamp(e.impact / 28, 0.1, 0.7) * shake);
+        this.input.rumble(clamp(0.2 + e.impact / 30, 0.2, 0.7), 90);
         if (e.fromFlight && !this.hinted.land) {
           this.hinted.land = true;
-          if (!this.input.isTouch) this.ui.hint(`<span><kbd>${keyLabel(save.data.keys.fly[0])}</kbd>Take off again anywhere</span>`, 6000);
-          else this.ui.hint('<span>Tap <b>FLY</b> to take off anywhere</span>', 6000);
+          this.showHint('land', 6000);
         }
         this.launch = null;
         break;
@@ -391,6 +456,7 @@ class Game {
         audio.play('crash2', { gain: clamp(e.impact / 30, 0.4, 0.9), rate: 0.8, vary: 0.2 });
         fx.burst('spark', e.x ?? p.x, e.y ?? p.y + 0.5, e.z ?? p.z, car.vel.x, 2, car.vel.z, 22);
         this.rig.addShake(0.9 * shake);
+        this.input.rumble(clamp(e.impact / 14, 0.5, 1), 200);
         this.launch = null;
         car.launching = false;
         this.endCinematic();
@@ -513,8 +579,9 @@ class Game {
 
   // One frame of the game loop for `real` seconds of wall-clock time (also driven directly by local tests).
   step(real, inject) {
-    if (inject) Object.assign(this.input.state, inject);
     const ev = this.input.poll(this.car.mode === 'fly');
+    if (inject) Object.assign(this.input.state, inject); // test input overrides the polled devices
+    if (ev.nav && this.state !== 'play' && this.state !== 'loading') this.ui.navigate(this.state, ev.nav);
     const drag = this.input.takeDrag();
     const car = this.car, st = this.input.state;
     let simDt = 0;
@@ -567,7 +634,7 @@ class Game {
       this.fx.update(simDt, car, this.camera, this.gfx.h);
       this.ui.hud(car, this.stunts);
       this.minimap.draw(car);
-      if (this.hinted.start && !this.hinted.startDone && (car.speed > 28 || car.mode !== 'drive')) { this.hinted.startDone = true; this.ui.hint(null); }
+      if (this.hinted.start && !this.hinted.startDone && (car.speed > 28 || car.mode !== 'drive')) { this.hinted.startDone = true; this.hintKind = null; this.ui.hint(null); }
     } else if (this.state === 'menu' || this.state === 'garage') {
       this.world.guideFocus = null;
       this.gfx.radial = 0;

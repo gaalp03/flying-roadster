@@ -33,6 +33,10 @@ export class Input {
     this.dragX = 0; this.dragY = 0; this.zoom = 0; this.pinch = 0;
     this.touch = { active: false, joy: null, jx: 0, jy: 0, boost: false, shift: false, fly: false, roll: false, drag: null };
     this.isTouch = false;
+    this.device = 'kb'; // last used: 'kb' | 'touch' | 'pad' (drives on-screen prompts)
+    this.onDevice = null;
+    this.nav = { t: 0, held: '' };
+    this.pad = null;
     this.capture = null; // callback while remapping a key
     this.enabled = true;
     this.padPrev = [];
@@ -45,13 +49,14 @@ export class Input {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.down.add(e.code);
+      this.setDevice('kb');
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => { this.down.clear(); this.touch.boost = this.touch.shift = false; this.touch.joy = null; });
 
     // mouse look
     let dragging = false;
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 0 || e.button === 2) dragging = true; });
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 0 || e.button === 2) dragging = true; this.setDevice('kb'); });
     addEventListener('mouseup', () => { dragging = false; });
     addEventListener('mousemove', (e) => { if (dragging) { this.dragX += e.movementX; this.dragY += e.movementY; } });
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom += Math.sign(e.deltaY); }, { passive: false });
@@ -61,6 +66,7 @@ export class Input {
     const T = this.touch;
     const onStart = (e) => {
       if (!this.isTouch) { this.isTouch = true; if (this.onTouchMode) this.onTouchMode(true); }
+      this.setDevice('touch');
       for (const t of e.changedTouches) {
         if (this.joyEnabled && !T.joy && t.clientX < innerWidth * 0.46 && t.clientY > innerHeight * 0.25) {
           T.joy = { id: t.identifier, x: t.clientX, y: t.clientY };
@@ -119,6 +125,20 @@ export class Input {
     el.addEventListener('mouseleave', (e) => { if (T[name]) off(e); });
   }
 
+  setDevice(d) {
+    if (d === this.device) return;
+    this.device = d;
+    if (this.onDevice) this.onDevice(d);
+  }
+
+  // Short rumble on the active controller (or a buzz on phones).
+  rumble(strong, ms = 120) {
+    try {
+      if (this.device === 'pad' && this.pad && this.pad.vibrationActuator) this.pad.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, strong * 0.7) });
+      else if (this.device === 'touch' && navigator.vibrate && strong > 0.35) navigator.vibrate(Math.round(ms * 0.6));
+    } catch (e) { /* haptics are optional */ }
+  }
+
   held(action) {
     const list = this.keys[action];
     if (!list) return false;
@@ -156,25 +176,44 @@ export class Input {
     if (T.flyEdge) { if (inFlight) this.rollHold = { dir: steer < -0.1 ? -1 : 1, t: 6 }; else fly = true; T.flyEdge = false; }
     if (this.rollHold) { roll = this.rollHold.dir; if (--this.rollHold.t <= 0) this.rollHold = null; }
 
+    // menu navigation edges (keyboard arrows / Enter, D-pad / left stick / A / B) with auto-repeat
+    const nav = { up: this.pressed.has('ArrowUp'), down: this.pressed.has('ArrowDown'), left: this.pressed.has('ArrowLeft'), right: this.pressed.has('ArrowRight'), ok: this.pressed.has('Enter') || this.pressed.has('NumpadEnter'), back: false };
+    let padDir = '';
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    this.pad = null;
     for (const pad of pads) {
-      if (!pad || !pad.connected || pad.mapping !== 'standard') continue;
+      if (!pad || !pad.connected) continue;
+      this.pad = pad;
       const b = (i) => pad.buttons[i] && pad.buttons[i].pressed, v = (i) => (pad.buttons[i] ? pad.buttons[i].value : 0);
-      const was = this.padPrev;
-      const ax = Math.abs(pad.axes[0]) > 0.15 ? pad.axes[0] : 0;
+      const was = this.padPrev, edge = (i) => b(i) && !was[i];
+      const ax = Math.abs(pad.axes[0] || 0) > 0.15 ? pad.axes[0] : 0, ay = Math.abs(pad.axes[1] || 0) > 0.35 ? pad.axes[1] : 0;
+      if (pad.buttons.some((x, i) => x.pressed && i !== 16) || pad.axes.some((a) => Math.abs(a) > 0.5)) this.setDevice('pad');
       steer = clamp(steer + ax, -1, 1);
-      throttle = clamp(throttle + v(7) - v(6), -1, 1);
-      if (b(0)) { boost = true; if (!was[0]) boostPressed = true; }
-      if (b(1) || b(2)) shift = true;
-      if (b(3) && !was[3]) fly = true;
-      roll = clamp(roll + (b(5) ? 1 : 0) - (b(4) ? 1 : 0), -1, 1);
-      if (b(9) && !was[9]) ev.pause = true;
-      if (b(8) && !was[8]) ev.reset = true;
-      if (Math.abs(pad.axes[2]) > 0.2) this.dragX += pad.axes[2] * 14;
-      if (Math.abs(pad.axes[3]) > 0.2) this.dragY += pad.axes[3] * 10;
+      // RT gas, LT brake/reverse; the left stick's vertical works as gas/brake when the triggers are idle
+      const trig = v(7) - v(6);
+      throttle = clamp(throttle + (Math.abs(trig) > 0.05 ? trig : -ay), -1, 1);
+      if (b(0)) { boost = true; if (!was[0]) boostPressed = true; }   // A: boost / climb
+      if (b(1)) shift = true;                                         // B: drift / descend
+      if (edge(2)) fly = true;                                         // X: flight on / off
+      if (b(3)) s.look = true;                                         // Y: look back
+      roll = clamp(roll + (b(5) ? 1 : 0) - (b(4) ? 1 : 0), -1, 1);    // LB / RB: barrel roll
+      if (edge(9)) ev.pause = true;                                    // Start: pause
+      if (edge(8)) ev.photo = true;                                    // View / Select: photo mode
+      if (edge(10)) ev.reset = true;                                   // L3: reset car
+      if (Math.abs(pad.axes[2] || 0) > 0.2) this.dragX += pad.axes[2] * 14;
+      if (Math.abs(pad.axes[3] || 0) > 0.2) this.dragY += pad.axes[3] * 10;
+      if (edge(0)) nav.ok = true;
+      if (edge(1)) nav.back = true;
+      padDir = b(12) || (pad.axes[1] || 0) < -0.6 ? 'up' : b(13) || (pad.axes[1] || 0) > 0.6 ? 'down' : b(14) || (pad.axes[0] || 0) < -0.6 ? 'left' : b(15) || (pad.axes[0] || 0) > 0.6 ? 'right' : '';
       this.padPrev = pad.buttons.map((x) => x.pressed);
       break;
     }
+    const now = performance.now();
+    if (padDir) {
+      if (padDir !== this.nav.held) { this.nav.held = padDir; this.nav.t = now + 380; nav[padDir] = true; }
+      else if (now > this.nav.t) { this.nav.t = now + 150; nav[padDir] = true; }
+    } else this.nav.held = '';
+    if (nav.up || nav.down || nav.left || nav.right || nav.ok || nav.back) ev.nav = nav;
 
     s.steer = steer; s.throttle = throttle; s.boost = boost; s.shift = shift; s.roll = roll;
     s.fly = fly; s.boostPressed = boostPressed;
