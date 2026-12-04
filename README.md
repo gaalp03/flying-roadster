@@ -46,6 +46,14 @@ glowing rooftop pad before the clock runs out, and each delivery raises the mult
 are stunt zones: 40 seconds of double points with one to three stars and a record per zone. Each week one race is
 featured with double rewards. New players get a short, non-blocking list of starter goals in the HUD.
 
+### Interceptor chase, sky rush, pilot level and weather
+
+Drive into the flashing red/blue beam in the east plaza (or pick it in RACES) and police drones hunt you: stay out of
+their 10 m lock-on for 75 seconds while more of them join and they speed up. In free roam, golden **sky rush** rings
+pop up every minute or two with a short timer. Lifetime stunt points raise your **pilot level** (Rookie to Legend),
+which unlocks thruster colours in the garage. Weather (clear, rain, fog) changes every few hours in Auto mode or can be
+set in Settings and photo mode.
+
 ### Things to do
 
 - **The launch ramp** — hit it at full speed for the slow-motion take-off (there are more on the mountain summit and the pier).

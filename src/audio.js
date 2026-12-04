@@ -104,6 +104,18 @@ export class GameAudio {
       src.connect(filter).connect(gain).connect(this.world);
       src.start(0, AUDIO.wind.loop[0] + 1.3);
       L.road = { src, filter, gain };
+      // rain: the same recording pitched up and high-passed into a soft hiss
+      const rs = ctx.createBufferSource();
+      rs.buffer = this.buffers.wind; rs.loop = true;
+      rs.loopStart = AUDIO.wind.loop[0]; rs.loopEnd = AUDIO.wind.loop[0] + AUDIO.wind.loop[1];
+      rs.playbackRate.value = 1.7;
+      const rf = ctx.createBiquadFilter();
+      rf.type = 'highpass'; rf.frequency.value = 1500;
+      const rg = ctx.createGain();
+      rg.gain.value = 0;
+      rs.connect(rf).connect(rg).connect(this.sfx);
+      rs.start(0, AUDIO.wind.loop[0] + 3.1);
+      L.rain = { src: rs, filter: rf, gain: rg };
     }
     this.layers = L;
   }
@@ -172,6 +184,7 @@ export class GameAudio {
       set(L.lift.gain.gain, car.fold * car.lift * 0.4);
       set(L.lift.src.playbackRate, (0.85 + car.lift * 0.35) * slow);
     }
+    if (L.rain) set(L.rain.gain.gain, (this.rain || 0) * 0.3, 0.4);
     if (L.skid) {
       set(L.skid.gain.gain, ground && car.surf === 'road' ? clamp((car.slip - 4) / 11, 0, 1) * 0.5 : 0, 0.05);
       set(L.skid.src.playbackRate, 0.9 + clamp(car.slip, 0, 20) * 0.012);

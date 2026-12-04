@@ -21,6 +21,10 @@ import { daily, DAILY_REWARD } from './daily.js';
 import { Race } from './race.js';
 import { Cores } from './cores.js';
 import { Activities } from './activities.js';
+import { Chase } from './chase.js';
+import { Rush } from './rush.js';
+import { Rain, WEATHERS, autoWeather } from './weather.js';
+import { levelOf, THRUSTERS } from './rank.js';
 import { damp, dampAngle } from './util.js';
 
 // Main-menu presentation: each slide poses the car and the camera.
@@ -32,6 +36,7 @@ const SLIDES = [
   { title: 'STUNT FOR PAINT', text: 'Flips, drifts, near misses and combos earn points that unlock 13 more colours.', yaw: 5.3, pitch: 0.14, dist: 7.8, fly: 0 },
   { title: 'RACE THE ACE', text: 'Six time trials through city, sea and sky. Beat the rival, chase your ghost, win gold.', yaw: 0.4, pitch: 0.1, dist: 8.0, fly: 1 },
   { title: 'HUNT THE CORES', text: '24 power cores hidden around the island unlock thruster upgrades and a gold finish.', yaw: 4.4, pitch: 0.2, dist: 8.4, fly: 0 },
+  { title: 'ESCAPE THE DRONES', text: 'Interceptor chases, courier shifts, sky rushes and stunt zones: always something to chase.', yaw: 5.9, pitch: 0.12, dist: 8.2, fly: 1 },
   { title: 'FRAME THE SHOT', text: 'Photo mode with golden hour, clear day and night. Save it and show it off.', yaw: 2.9, pitch: 0.42, dist: 9.0, fly: 0 },
 ];
 
@@ -96,12 +101,16 @@ class Game {
     this.race = new Race(this);
     this.cores = new Cores(this);
     this.acts = new Activities(this);
+    this.chase = new Chase(this);
+    this.rush = new Rush(this);
+    this.rain = new Rain(this.scene);
+    this.applyThruster(save.data.thruster || 'ion');
     for (const c of CHALLENGES) {
       if (c.id === 'coresAll') { c.n = this.cores.total; c.desc = `Collect all ${c.n} power cores`; }
       if (c.id === 'goldAll') c.n = this.race.courses.length;
     }
     this.minimap = new Minimap(document.getElementById('minimap'), this.world);
-    this.minimap.extra = () => ({ markers: this.race.active ? [] : this.race.markers, cores: this.cores.pts.filter((p, i) => !this.cores.has(i)), gate: this.race.active && this.race.course ? this.race.course.gates[this.race.idx].p : null });
+    this.minimap.extra = () => ({ markers: this.race.active ? [] : this.race.markers, cores: this.cores.pts.filter((p, i) => !this.cores.has(i)), gate: this.race.active && this.race.course ? this.race.course.gates[this.race.idx].p : this.rush.target ? this.rush.target.p : null, drones: this.chase.active ? this.chase.drones.filter((d) => d.on).map((d) => d.pos) : [] });
     this.input.onTouchMode = (on) => this.ui.touchMode(on);
     this.input.onDevice = (d) => this.onDevice(d);
     this.input.onJoy = (o, dx, dy, a) => this.ui.joy(o, dx, dy, a);
@@ -215,6 +224,16 @@ class Game {
       case 'retry': if (this.lastResult) this.race.start(this.lastResult.course.id); break;
       case 'nextrace': if (this.lastResult) this.race.start(this.lastResult.next.id); break;
       case 'freeroam': this.setState('play'); break;
+      case 'chase': {
+        this.race.quit(true);
+        this.acts.quitAll();
+        const p = this.chase.start0;
+        this.car.reset(p.x - 40, p.z, Math.PI / 2);
+        this.rig.snap(this.car); this.fx.reset();
+        this.setState('play');
+        this.chase.start();
+        break;
+      }
       case 'courier': {
         this.race.quit(true);
         const d = this.acts.depot;
@@ -237,6 +256,8 @@ class Game {
       case 'menu':
         this.race.quit(true);
         this.acts.quitAll();
+        this.chase.end(null);
+        this.rush.clear();
         this.stunts.bank();
         this.car.reset(SPAWN.x, SPAWN.z, SPAWN.yaw);
         this.syncModel(0);
@@ -245,6 +266,8 @@ class Game {
       case 'respawn':
         this.race.quit(true);
         this.acts.quitAll();
+        this.chase.end(null);
+        this.rush.clear();
         this.stunts.fail();
         this.car.reset(SPAWN.x, SPAWN.z, SPAWN.yaw);
         this.rig.snap(this.car); this.fx.reset();
@@ -269,8 +292,40 @@ class Game {
     if (first || s.quality !== this.gfx.setting) this.gfx.setQuality(s.quality);
     if (s.time !== this.world.sky.name || first) this.world.sky.setTime(s.time, !!first);
     this.rig.sens = s.sens;
+    this.applyWeather();
     this.audio.setUserMute(s.mute);
     if (this.ui) this.syncMute();
+  }
+
+  applyWeather() {
+    const w = save.data.settings.weather || 'auto';
+    this.world.sky.setWeather(w === 'auto' ? autoWeather() : w);
+  }
+
+  cycleWeather() {
+    const order = ['clear', 'rain', 'fog'], s = save.data.settings;
+    const cur = this.world.sky.wname;
+    s.weather = order[(order.indexOf(cur) + 1) % order.length];
+    this.applyWeather();
+    this.ui.photoTime();
+    save.touch();
+  }
+
+  applyThruster(id) {
+    const t = THRUSTERS.find((k) => k.id === id) || THRUSTERS[0];
+    this.thruster = t;
+    for (const m of [this.fx.rearMat, this.fx.liftMat]) { m.uniforms.uCore.value.setRGB(...t.core); m.uniforms.uEdge.value.setRGB(...t.edge); }
+    this.model.jetMat.color.setRGB(t.edge[0] * 3, t.edge[1] * 3, t.edge[2] * 3);
+    this.model.thrustTint = t.edge;
+  }
+
+  onLevelUp(lv) {
+    const L = levelOf(save.data.points);
+    const unlock = THRUSTERS.find((t) => t.lv === lv);
+    this.ui.toast(`Pilot level ${lv} · ${L.title}`, 'big', unlock ? `New thruster colour · ${unlock.name} (garage)` : 'Keep flying for the next rank', 3200);
+    this.audio.play('unlock', { rate: 0.9 });
+    this.input.rumble(0.6, 240);
+    if (this.state === 'play') this.fx.burst('confetti', this.car.pos.x, this.car.pos.y, this.car.pos.z, 0, 0, 0, 30);
   }
 
   // The CrazyGames muteAudio setting always wins: while it is on, the in-game toggle cannot unmute.
@@ -540,6 +595,8 @@ class Game {
     this.stunts.update(H, car);
     this.race.update(H);
     this.acts.update(H);
+    this.chase.update(H);
+    this.rush.update(H);
   }
 
   // Test hook: advance the simulation without rendering.
@@ -592,7 +649,8 @@ class Game {
     }
     s.fold = s.override != null ? s.override : clamp(s.fold + (sl.fly ? 1 : -1) * dt / 0.7, 0, 1);
     s.lift = damp(s.lift, sl.fly ? 0.4 : 0, 3, dt);
-    s.thrust = damp(s.thrust, sl.fly ? 0.3 : 0, 3, dt);
+    s.preview = Math.max(0, (s.preview || 0) - dt);
+    s.thrust = damp(s.thrust, sl.fly ? 0.3 : s.preview > 0 ? 0.85 : 0, s.preview > 0 ? 8 : 3, dt);
     s.hover = damp(s.hover, sl.fly ? 0.85 : 0, 2.2, dt);
     s.yaw += dt * (garage ? 0.12 : 0.22);
     s.pos.y = STAGE_TOP + s.hover + Math.sin(this.world.time * 2) * 0.04 * s.hover;
@@ -674,6 +732,8 @@ class Game {
       this.race.frame(real);
       this.cores.update(real);
       this.acts.frame();
+      this.chase.frame();
+      this.rush.frame();
       if (this.world.guide.passed >= 0) { this.audio.play('whoosh2', { rate: 1.1 + this.world.guide.passed * 0.06, gain: 0.55 }); this.audio.play('tick', { rate: 0.8 + this.world.guide.passed * 0.1, gain: 0.6 }); }
       this.liftFx = Math.max(0, (this.liftFx || 0) - real * 1.5);
       this.gfx.radial = Math.min(1, this.liftFx);
@@ -692,6 +752,12 @@ class Game {
     } else {
       this.world.update(0, this.camera, car.pos);
     }
+    // weather: rain streaks around the camera on the island (never in the reveal hall)
+    const sky = this.world.sky;
+    this.weatherT = (this.weatherT || 0) + real;
+    if (this.weatherT > 60) { this.weatherT = 0; if (save.data.settings.weather === 'auto') this.applyWeather(); }
+    this.rain.update(real, this.camera, sky.studio ? 0 : sky.weather.rain, sky.studio);
+    this.audio.rain = this.state === 'play' ? this.rain.amount : 0;
     this.audio.update(real, car, this.state === 'play', this.timeScale);
     this.gfx.render();
   }

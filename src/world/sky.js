@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lerp, mulberry32 } from '../util.js';
+import { WEATHERS } from '../weather.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SUN_AZIMUTH } from './layout.js';
 
@@ -42,7 +43,8 @@ void main() {
 
 const skyFrag = /* glsl */ `
 uniform vec3 uZenith, uMid, uHorizon, uGlow, uSunDir, uSunColor, uFog;
-uniform float uDisc, uStars;
+uniform float uDisc, uStars, uCover;
+uniform vec3 uOver;
 varying vec3 vDir;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void main() {
@@ -61,6 +63,7 @@ void main() {
     float tw = step(0.9968, h) * smoothstep(0.4, 0.04, length(f)) * smoothstep(0.02, 0.25, d.y);
     col += vec3(0.85, 0.92, 1.0) * tw * uStars * (1.2 + 2.6 * hash(g + 7.0));
   }
+  col = mix(col, uOver, uCover * (0.75 + 0.25 * t));
   col = mix(col, uFog, smoothstep(0.0, -0.06, d.y));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -77,11 +80,13 @@ export class Sky {
     this.to = null;
     this.t = 1;
     this.name = 'sunset';
+    this.weather = WEATHERS.clear;
+    this.wname = 'clear';
 
     this.uniforms = {
       uZenith: { value: this.v.zenith }, uMid: { value: this.v.mid }, uHorizon: { value: this.v.horizon },
       uGlow: { value: this.v.glow }, uSunDir: { value: this.v.sunDir }, uSunColor: { value: this.v.sun },
-      uFog: { value: this.v.fog }, uDisc: { value: 8 }, uStars: { value: 0 },
+      uFog: { value: new THREE.Color() }, uDisc: { value: 8 }, uStars: { value: 0 }, uCover: { value: 0 }, uOver: { value: new THREE.Color() },
     };
     const mat = new THREE.ShaderMaterial({ vertexShader: skyVert, fragmentShader: skyFrag, uniforms: this.uniforms, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), mat);
@@ -173,18 +178,24 @@ export class Sky {
     for (const n of NUM_KEYS) v[n] = lerp(this.from[n], this.to[n], k);
     const ce = Math.cos(v.elev);
     v.sunDir.set(ce * Math.cos(v.az), Math.sin(v.elev), ce * Math.sin(v.az)).normalize();
-    this.uniforms.uDisc.value = v.disc;
-    this.uniforms.uStars.value = v.stars;
+    const w = this.weather, cov = w.cover;
+    // overcast: sky and fog drift toward a grey of the same brightness as the fog colour
+    const lum = v.fog.r * 0.3 + v.fog.g * 0.55 + v.fog.b * 0.15;
+    this.uniforms.uOver.value.setRGB(lum * 0.82, lum * 0.86, lum * 0.92);
+    this.uniforms.uCover.value = cov;
+    this.uniforms.uDisc.value = v.disc * (1 - cov);
+    this.uniforms.uStars.value = v.stars * (1 - cov);
+    this.uniforms.uFog.value.copy(v.fog).lerp(this.uniforms.uOver.value, cov * 0.8);
     this.sun.color.copy(v.sun);
-    this.sun.intensity = v.sunI;
+    this.sun.intensity = v.sunI * w.sun;
     this.hemi.color.copy(v.hemiSky);
     this.hemi.groundColor.copy(v.hemiGround);
-    this.hemi.intensity = v.hemiI;
-    this.scene.fog.color.copy(v.fog);
-    this.scene.fog.density = v.fogD;
-    this.cloudMat.color.copy(v.cloud);
-    this.cloudMat.emissive.copy(v.cloudDark).multiplyScalar(0.55);
-    this.renderer.toneMappingExposure = v.exposure;
+    this.hemi.intensity = v.hemiI * w.hemi;
+    this.scene.fog.color.copy(this.uniforms.uFog.value);
+    this.scene.fog.density = v.fogD * w.fog;
+    this.cloudMat.color.copy(v.cloud).multiplyScalar(1 - cov * 0.45);
+    this.cloudMat.emissive.copy(v.cloudDark).multiplyScalar(0.55 * (1 - cov * 0.5));
+    this.renderer.toneMappingExposure = v.exposure * w.exp;
   }
 
   refreshEnv() {
@@ -195,6 +206,16 @@ export class Sky {
     this.uniforms.uDisc.value = disc;
     this.scene.environment = this.envRT.texture;
     if (old) old.dispose();
+  }
+
+  setWeather(name) {
+    const w = WEATHERS[name] || WEATHERS.clear;
+    if (w === this.weather) return;
+    this.weather = w;
+    this.wname = name;
+    if (this.studio) return;
+    this.apply(this.t);
+    if (this.t >= 1) this.refreshEnv();
   }
 
   // Neutral studio lighting for the reveal hall (menu / garage); off restores the time of day.

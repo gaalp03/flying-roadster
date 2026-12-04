@@ -1,4 +1,5 @@
 import { save } from './save.js';
+import { levelOf } from './rank.js';
 
 // Long-term goals. Each one pays out stunt points once, which also counts toward paint unlocks.
 // `v` reads the current progress from the saved stats, `n` is the target.
@@ -25,6 +26,9 @@ export const CHALLENGES = [
   { id: 'goldAll', name: 'Ace of the Island', desc: 'Win gold on every race', n: 7, v: (s) => s.golds || 0, reward: 6000 },
   { id: 'courier5', name: 'Rush Hour', desc: 'Make 5 deliveries in one courier shift', n: 5, v: (s) => s.courierBest || 0, reward: 2000 },
   { id: 'zone3', name: 'Showboat', desc: 'Earn three stars in a stunt zone', n: 1, v: (s) => s.zone3 || 0, reward: 2000 },
+  { id: 'chase60', name: 'Slippery', desc: 'Survive 60 s in an interceptor chase', n: 60, v: (s) => s.chaseBest || 0, reward: 2500, dec: 1, unit: 's' },
+  { id: 'rush5', name: 'Rush Hour Hero', desc: 'Complete 5 sky rushes', n: 5, v: (s) => s.rushes || 0, reward: 1500 },
+  { id: 'level10', name: 'Squadron Leader', desc: 'Reach pilot level 10', n: 10, v: (s, d) => levelOf(d.points).lv, reward: 3000 },
   { id: 'cores12', name: 'Scavenger', desc: 'Collect 12 power cores', n: 12, v: (s, d) => (d.cores || []).length, reward: 1500 },
   { id: 'coresAll', name: 'Core Hunter', desc: 'Collect every power core', n: 24, v: (s, d) => (d.cores || []).length, reward: 4000 },
 ];

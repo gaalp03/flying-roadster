@@ -3,6 +3,7 @@ import { PAINTS } from './car/model.js';
 import { save } from './save.js';
 import { checkChallenges } from './challenges.js';
 import { daily } from './daily.js';
+import { levelOf } from './rank.js';
 
 const TAU = Math.PI * 2;
 
@@ -51,6 +52,8 @@ export class Stunts {
   award(gain) {
     const d = save.data, before = d.points;
     d.points += gain;
+    const l0 = levelOf(before).lv, l1 = levelOf(d.points).lv;
+    if (l1 > l0 && this.game.onLevelUp) for (let l = l0 + 1; l <= l1; l++) this.game.onLevelUp(l);
     for (const p of PAINTS) {
       if (p.cost > before && p.cost <= d.points && !d.unlocked.includes(p.id)) {
         d.unlocked.push(p.id);

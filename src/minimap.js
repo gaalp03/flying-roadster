@@ -95,6 +95,7 @@ export class Minimap {
       };
       for (const c of ex.cores) { const dx = c.x - car.pos.x, dz = c.z - car.pos.z; if (dx * dx + dz * dz < 260 * 260) dot(c.x, c.z, 2.6, '#ffd24a'); }
       for (const m of ex.markers) { dot(m.p.x, m.p.z, 4.4, '#1a1206'); dot(m.p.x, m.p.z, 3.4, '#ffb21e'); }
+      for (const d of ex.drones || []) { dot(d.x, d.z, 4.2, '#1a0606', true); dot(d.x, d.z, 3.2, '#ff3030', true); }
       if (ex.gate) { dot(ex.gate.x, ex.gate.z, 5, '#1a1206', true); dot(ex.gate.x, ex.gate.z, 4, '#ffe14a', true); }
     }
     g.restore();

@@ -636,7 +636,8 @@ export class CarModel {
 
   // v: thruster glow; rear: rear thruster power (slides the diffuser shutter open)
   setThrust(v, rear = v) {
-    this.mats.nozzle.color.setRGB(3 * v, 5 * v, 7 * v);
+    const c = this.thrustTint || [0.43, 0.71, 1];
+    this.mats.nozzle.color.setRGB(7 * v * c[0], 7 * v * c[1], 7 * v * c[2]);
     this.flap += ((rear > 0.04 ? 1 : 0) - this.flap) * 0.18;
     this.shutter.position.y = this.shutterY - this.flap * 0.11;
     this.shutter.scale.y = 1 - this.flap * 0.85;

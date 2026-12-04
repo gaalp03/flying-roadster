@@ -7,6 +7,8 @@ import { CHALLENGES, progress, isDone } from './challenges.js';
 import { daily } from './daily.js';
 import { fmtTime } from './race.js';
 import { UPGRADES } from './cores.js';
+import { levelOf, THRUSTERS } from './rank.js';
+import { WEATHERS } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -23,6 +25,7 @@ export class UI {
     $('btn-photo').addEventListener('click', () => game.act('photo'));
     for (const id of ['p-fov', 'p-roll', 'p-pan']) $(id).addEventListener('input', () => game.photoSliders(+$('p-fov').value, +$('p-roll').value, +$('p-pan').value));
     $('p-time').addEventListener('click', () => { game.audio.play('click'); game.cycleTime(); });
+    $('p-weather').addEventListener('click', () => { game.audio.play('click'); game.cycleWeather(); });
     $('p-hide').addEventListener('click', () => { document.body.classList.toggle('photo-clean'); $('p-hide').textContent = document.body.classList.contains('photo-clean') ? 'SHOW UI' : 'HIDE UI'; });
     $('p-shot').addEventListener('click', () => game.takePhoto());
     $('p-exit').addEventListener('click', () => { game.audio.play('click'); game.act('back'); });
@@ -114,6 +117,8 @@ export class UI {
     if (pts !== L.pts) {
       L.pts = pts;
       $('score-val').textContent = fmt(pts);
+      const lv = levelOf(pts).lv;
+      if (lv !== L.lv) { const e = $('lvl'); e.textContent = `LV ${lv}`; if (L.lv) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); } L.lv = lv; }
       const next = stunts.nextUnlock();
       if (next) {
         const prev = [...PAINTS].reverse().find((p) => p.cost != null && p.cost <= pts);
@@ -185,8 +190,17 @@ export class UI {
     if (right !== L.rpos) { L.rpos = right; const e = $('rh-pos'); e.textContent = right; e.className = cls || ''; }
   }
 
+  rushTick(text) {
+    const o = $('objective');
+    o.classList.add('rush');
+    o.classList.remove('hidden');
+    o.querySelector('b').textContent = 'Sky rush';
+    $('objective-text').textContent = text;
+  }
+
   objective(text) {
     const o = $('objective');
+    if (o.classList.contains('rush')) { o.classList.remove('rush'); o.querySelector('b').textContent = 'Goal'; $('objective-text').textContent = ''; }
     if (!text) { o.classList.add('hidden'); return; }
     if ($('objective-text').textContent !== text) { $('objective-text').textContent = text; o.classList.remove('pop'); void o.offsetWidth; o.classList.add('pop'); }
     o.classList.remove('hidden');
@@ -232,6 +246,9 @@ export class UI {
     const cour = el('button', 'race-card courier', `<b>Courier Shift</b><span class="medal"></span><p>Land on rooftop pads against the clock. Every delivery adds time pressure and a bigger multiplier.</p>
         <div class="times">Record ${st.courierBest || 0} deliveries · ${st.deliveries || 0} total</div>`);
     cour.addEventListener('click', () => { this.game.audio.play('click'); this.game.act('courier'); });
+    const ch = el('button', 'race-card chase', `<b>Interceptor Chase</b><span class="medal"></span><p>Police drones lock on if they get within 10 m. Survive 75 s, they get faster and more of them join.</p>
+        <div class="times">Record ${(st.chaseBest || 0).toFixed(1)} s · ★ at 25 / 50 / 75 s</div>`);
+    ch.addEventListener('click', () => { this.game.audio.play('click'); this.game.act('chase'); });
     const ordered = [feat, ...race.courses.filter((c) => c !== feat)];
     for (const c of ordered) {
       const r = races[c.id] || {};
@@ -239,7 +256,7 @@ export class UI {
         <div class="times">${r.t != null ? `Best ${fmtTime(r.t)}` : 'Not raced yet'} · Gold ${fmtTime(c.medals[0].t)} · ${c.gates.length} gates</div>`);
       b.addEventListener('click', () => { this.game.audio.play('click'); this.game.race.start(c.id); });
       list.appendChild(b);
-      if (c === feat) list.appendChild(cour);
+      if (c === feat) { list.appendChild(cour); list.appendChild(ch); }
     }
     body.appendChild(list);
   }
@@ -343,6 +360,7 @@ export class UI {
       <div>Longest air<b>${st.longestAir.toFixed(1)} s</b></div>
       <div>Rings<b>${fmt(st.rings)}</b></div>
       <div>Landing pads<b>${st.pads.length}/${this.game.world.pads.length}</b></div>
+      <div>Pilot level<b>${levelOf(d.points).lv} · ${levelOf(d.points).title}</b></div>
       <div>Power cores<b>${(d.cores || []).length}/${this.game.cores.total}</b></div>
       <div>Race golds<b>${Object.values(d.races || {}).filter((r) => r.medal === 'gold').length}/${this.game.race.courses.length}</b></div>`;
   }
@@ -365,7 +383,25 @@ export class UI {
     const st = $('g-state');
     st.classList.toggle('locked', locked);
     st.textContent = locked && p.cores ? `Locked · collect all ${this.game.cores ? this.game.cores.total : 24} power cores (${this.game.cores ? this.game.cores.got : 0} so far)` : locked ? `Locked · ${fmt(p.cost)} stunt points (${fmt(Math.max(0, p.cost - d.points))} to go)` : p.id === d.paint ? 'Equipped' : 'Unlocked · tap done to equip';
-    $('g-points').innerHTML = `★ ${fmt(d.points)} stunt points`;
+    const L = levelOf(d.points);
+    $('g-points').innerHTML = `★ ${fmt(d.points)} stunt points · LV ${L.lv} ${L.title}`;
+    const thr = $('g-thr');
+    thr.innerHTML = '<span class="lab">Thrusters</span>';
+    for (const t of THRUSTERS) {
+      const locked = L.lv < t.lv, on = (d.thruster || 'ion') === t.id;
+      const b = el('button', `${on ? 'on' : ''}${locked ? ' locked' : ''}`, `<i></i>${locked ? `LV ${t.lv}` : t.name}`);
+      b.style.setProperty('--c', `rgb(${t.edge.map((v) => Math.round(v * 255)).join(',')})`);
+      b.addEventListener('click', () => {
+        if (locked) { this.toast(`Reach pilot level ${t.lv}`, 'bad', `${t.name} thrusters`, 1600); return; }
+        this.game.audio.play('click');
+        d.thruster = t.id;
+        save.touch();
+        this.game.applyThruster(t.id);
+        this.game.show.preview = 1.6;
+        this.buildGarage();
+      });
+      thr.appendChild(b);
+    }
   }
 
   buildSettings() {
@@ -406,6 +442,7 @@ export class UI {
     const v = group('Graphics');
     seg(v, 'Quality', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]);
     seg(v, 'Time of day', 'time', TIME_ORDER.map((k) => [k, TIMES[k].label]));
+    seg(v, 'Weather', 'weather', [['auto', 'Auto'], ['clear', 'Clear'], ['rain', 'Rain'], ['fog', 'Fog']]);
     const g = group('Gameplay');
     seg(g, 'Cinematic take-off', 'cinematic', [[true, 'On'], [false, 'Off']]);
     seg(g, 'Camera shake', 'shake', [[true, 'On'], [false, 'Off']]);
@@ -481,6 +518,8 @@ export class UI {
         <li>Your best run comes back as a <b>ghost</b> · <kbd>R</kbd> / reset puts you back at the last gate</li>
         <li>24 <b>power cores</b> hide on rooftops, past ramps, under the bridge and in the clouds; every 6 unlock an upgrade</li>
         <li><b>Courier shift</b>: drive into the blue beam at the airfield, then land on each glowing rooftop pad before time runs out</li>
+        <li><b>Interceptor chase</b>: drive into the flashing red/blue beam in the east plaza and shake off the drones</li>
+        <li><b>Sky rush</b>: golden rings pop up in free roam, reach them before the timer ends · stunt points raise your <b>pilot level</b> and unlock thruster colours</li>
         <li><b>Stunt zones</b> (orange circles): 40 s of double points, earn up to three stars · one <b>featured race</b> a week pays 2×</li></ul></div>
       <div><h3>Stunt points</h3><ul>
         <li><b>Rings</b> — fly a whole chain for a bonus</li>
@@ -505,5 +544,5 @@ export class UI {
     box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
   }
 
-  photoTime() { $('p-time').textContent = TIMES[this.game.world.sky.name].label.toUpperCase(); }
+  photoTime() { $('p-time').textContent = TIMES[this.game.world.sky.name].label.toUpperCase(); $('p-weather').textContent = WEATHERS[this.game.world.sky.wname].label.toUpperCase(); }
 }

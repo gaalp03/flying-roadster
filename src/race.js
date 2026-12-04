@@ -187,6 +187,8 @@ export class Race {
     const g = this.game, car = g.car;
     this.ensureShadows();
     if (g.acts) { g.acts.quitAll(); g.acts.hit('race'); }
+    if (g.chase) g.chase.end(null);
+    if (g.rush) g.rush.clear();
     this.course = c;
     this.idx = 0;
     this.t = 0;

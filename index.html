@@ -14,12 +14,13 @@
 <body>
 <canvas id="game"></canvas>
 <div id="vignette"></div>
+<div id="danger"></div>
 
 <div id="ui">
   <!-- in-game HUD -->
   <div id="hud" class="hidden">
     <div class="hud-tl">
-      <div id="score"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7L12 17.4 5.8 21.1l1.6-7L2 9.3l7.1-.7z"/></svg><span id="score-val">0</span></div>
+      <div id="score"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.7-5.4 4.8 1.6 7L12 17.4 5.8 21.1l1.6-7L2 9.3l7.1-.7z"/></svg><span id="score-val">0</span><span id="lvl" class="lvl">LV 1</span></div>
       <div id="next"><div class="bar"><i id="next-fill"></i></div><span id="next-label"></span></div>
       <div id="objective" class="hidden"><b>Goal</b><span id="objective-text"></span></div>
     </div>
@@ -105,6 +106,7 @@
     <div class="g-head"><h2>GARAGE</h2><div id="g-points"></div></div>
     <div class="g-info"><div id="g-name"></div><div id="g-state"></div></div>
     <div class="g-strip" id="g-strip"></div>
+    <div class="g-thr" id="g-thr"></div>
     <div class="g-foot"><button class="btn primary" data-act="back">DONE</button></div>
   </section>
 
@@ -165,6 +167,7 @@
       <label>Tilt<input type="range" id="p-roll" min="-35" max="35" value="0"></label>
       <label>Height<input type="range" id="p-pan" min="-10" max="30" value="0"></label>
       <button class="btn small" id="p-time">GOLDEN HOUR</button>
+      <button class="btn small" id="p-weather">CLEAR</button>
       <button class="btn small" id="p-hide">HIDE UI</button>
       <button class="btn small primary" id="p-shot">SAVE PHOTO</button>
       <button class="btn small ghost" id="p-exit">EXIT</button>

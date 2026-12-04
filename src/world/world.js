@@ -77,14 +77,14 @@ export class World {
     const u = this.water.material.uniforms;
     u.uTime.value = this.time;
     u.uSunDir.value.copy(v.sunDir);
-    u.uSunColor.value.copy(v.sun).multiplyScalar(Math.min(1.2, v.sunI / 2.6));
+    u.uSunColor.value.copy(v.sun).multiplyScalar(Math.min(1.2, v.sunI / 2.6) * sky.weather.sun);
     u.uDeep.value.copy(v.deep);
     u.uShallow.value.copy(v.shallow);
     u.uFoam.value.copy(v.foam);
     u.uHorizon.value.copy(v.horizon);
     u.uZenith.value.copy(v.zenith);
-    u.uFogColor.value.copy(v.fog);
-    u.uFogDensity.value = v.fogD;
+    u.uFogColor.value.copy(sky.scene.fog.color);
+    u.uFogDensity.value = sky.scene.fog.density;
     this.city.mats.A.emissiveIntensity = v.windows;
     this.city.mats.B.emissiveIntensity = v.windows * 0.8;
     this.props.update(dt, this.time, v.lamps);

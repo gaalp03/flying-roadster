@@ -373,3 +373,23 @@ body.racing #objective { display: none; }
 .race-card.featured { border-left-color: #ff8a4a; background: rgba(255, 138, 74, 0.1); }
 .race-card.courier { border-left-color: #46d7ff; }
 .menu-foot { pointer-events: none; }
+
+/* pilot level chip */
+.lvl { margin-left: 4px; padding: 3px 7px 2px; font: italic 700 13px/1 var(--display); letter-spacing: 0.1em; color: #0d1016; background: #46d7ff; transform: skewX(-12deg); text-shadow: none; }
+.lvl.up { animation: lvlup 0.9s ease; }
+@keyframes lvlup { 0% { transform: skewX(-12deg) scale(1.6); background: #fff; } 100% { transform: skewX(-12deg) scale(1); } }
+/* thruster colours in the garage */
+.g-thr { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 140px); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 calc(var(--pad) + 8px); pointer-events: auto; }
+.g-thr button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; background: rgba(13, 15, 20, 0.7); color: var(--cream); font: 600 12px/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.g-thr button i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.g-thr button.on { outline: 2px solid var(--cream); }
+.g-thr button.locked { opacity: 0.45; }
+.g-thr .lab { align-self: center; font: 600 11px/1 var(--display); letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; margin-right: 4px; }
+@media (max-height: 520px) { .g-thr { bottom: calc(var(--sb) + 128px); } }
+/* chase danger vignette */
+#danger { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; background: radial-gradient(ellipse at center, rgba(255, 0, 0, 0) 55%, rgba(255, 20, 20, 0.45) 100%); }
+body.danger #danger { opacity: 1; animation: dangerpulse 0.5s ease-in-out infinite alternate; }
+@keyframes dangerpulse { from { opacity: 0.55; } to { opacity: 1; } }
+#objective.rush { border-left-color: #ffc43a; }
+#objective.rush b { color: #ffc43a; }
+.race-card.chase { border-left-color: #ff4040; }

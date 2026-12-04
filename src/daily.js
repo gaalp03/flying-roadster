@@ -12,6 +12,8 @@ const GOALS = [
   { id: 'launch', text: 'Take 3 big ramp launches', n: 3 },
   { id: 'drift', text: 'Drift for 10 seconds in total', n: 10 },
   { id: 'deliver', text: 'Make 3 courier deliveries', n: 3 },
+  { id: 'rush', text: 'Complete 2 sky rushes', n: 2 },
+  { id: 'chase', text: 'Survive 45 s in an interceptor chase', n: 45, best: true },
 ];
 export const DAILY_REWARD = 1500;
 
@@ -50,7 +52,7 @@ export const daily = {
   label() {
     const st = save.data.daily, g = this.goal;
     if (!st) return '';
-    const p = g.id === 'flight' || g.id === 'drift' ? Math.floor(st.prog) : fmt(Math.floor(st.prog));
+    const p = g.id === 'flight' || g.id === 'drift' || g.id === 'chase' ? Math.floor(st.prog) : fmt(Math.floor(st.prog));
     return st.done ? `Daily goal done · back tomorrow for day ${st.streak + 1}` : `Daily: ${g.text} · ${p}/${fmt(g.n)} · +${fmt(DAILY_REWARD)}`;
   },
 };

@@ -195,7 +195,7 @@ export class Activities {
     const g = this.game, car = g.car;
     if (g.state !== 'play') return;
     this.cool = Math.max(0, this.cool - dt);
-    const racing = g.race.active;
+    const racing = g.race.active || (g.chase && g.chase.active);
     // courier
     if (this.job) {
       if (racing) { this.endCourier(true); return; }
